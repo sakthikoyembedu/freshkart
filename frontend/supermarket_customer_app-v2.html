@@ -1,0 +1,2805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FreshKart Customer App v2 — Mobile Layout + Live GPS & RBAC (17 Screens)</title>
+  <style>
+    :root {
+      --desk-bg: #e7eef0;
+      --app-bg: #f4f7f5;
+      --surface: #ffffff;
+      --surface-soft: #f0f5f2;
+      --border: #e2e8e4;
+      --border-strong: #cbd5d0;
+      --text: #0f1f17;
+      --text-2: #43554b;
+      --muted: #6b7c73;
+      --primary: #059669;
+      --primary-dark: #047857;
+      --primary-soft: #e6f7f0;
+      --primary-border: #a7e4cc;
+      --accent: #f59e0b;
+      --accent-soft: #fff7e6;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+      --info: #2563eb;
+      --info-soft: #eff6ff;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+      --radius-lg: 16px;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font: Inter, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      --shadow-sm: 0 1px 3px rgba(15, 31, 23, 0.06);
+      --shadow-md: 0 6px 18px rgba(15, 31, 23, 0.09);
+      --phone-w: 392px;
+      --phone-h: 820px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      font-family: var(--font);
+      background: radial-gradient(circle at 18% 12%, #dff2ea 0%, #e7eef0 42%, #d8e2e6 100%);
+      color: var(--text);
+      font-size: 13.5px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, h4, p { margin: 0; }
+    button, input, select, textarea { font-family: inherit; font-size: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--primary); text-decoration: none; }
+    .mono { font-family: var(--mono); font-size: 11.5px; }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); }
+    .fw-600 { font-weight: 600; }
+    .fw-700 { font-weight: 700; }
+    .fw-800 { font-weight: 800; }
+    .flex { display: flex; }
+    .flex-col { display: flex; flex-direction: column; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-1 { gap: 6px; }
+    .gap-2 { gap: 10px; }
+    .gap-3 { gap: 14px; }
+    .wrap { flex-wrap: wrap; }
+    .mt-1 { margin-top: 6px; }
+    .mt-2 { margin-top: 10px; }
+    .mt-3 { margin-top: 14px; }
+    .mb-1 { margin-bottom: 6px; }
+    .mb-2 { margin-bottom: 10px; }
+    .mb-3 { margin-bottom: 14px; }
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+
+    /* Desktop Stage */
+    .stage {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding: 20px;
+    }
+    body.frameless .stage { padding: 0; gap: 0; }
+    body.frameless .desk-panel { display: none !important; }
+    body.frameless .phone-frame {
+      width: 100%; max-width: 440px; height: 100dvh; max-height: none;
+      border-radius: 0; padding: 0; box-shadow: none; background: transparent;
+      border: 0;
+    }
+    body.frameless .phone-screen { border-radius: 0; }
+    body.frameless .phone-island, body.frameless .home-indicator { display: none; }
+
+    /* Desktop Side Control Panel (for Demo & Screen Jumping) */
+    .desk-panel {
+      width: 288px;
+      max-height: 820px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(15, 31, 23, 0.08);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 18px 42px rgba(15, 31, 23, 0.1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .desk-head {
+      display: flex; align-items: center; gap: 10px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .desk-logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #047857);
+      color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 14px;
+      flex-shrink: 0;
+    }
+    .desk-title { font-weight: 700; font-size: 13.5px; line-height: 1.2; }
+    .desk-sub { font-size: 11px; color: var(--muted); }
+    .desk-scroll { overflow-y: auto; padding-right: 4px; margin-top: 10px; flex: 1; }
+    .desk-scroll::-webkit-scrollbar { width: 4px; }
+    .desk-scroll::-webkit-scrollbar-thumb { background: #cbd5d0; border-radius: 99px; }
+    .desk-sec-lbl {
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+      color: var(--muted); margin: 10px 0 6px;
+    }
+    .desk-screen-grid {
+      display: grid; grid-template-columns: 1fr; gap: 3px;
+    }
+    .jump-btn {
+      width: 100%; border: 1px solid transparent; background: transparent;
+      padding: 6px 9px; border-radius: 8px; text-align: left;
+      font-size: 11.8px; color: var(--text-2); display: flex; align-items: center; gap: 7px;
+      transition: background 0.12s, color 0.12s;
+    }
+    .jump-btn:hover { background: var(--surface-soft); color: var(--text); }
+    .jump-btn.active {
+      background: var(--primary-soft); color: var(--primary-dark);
+      border-color: var(--primary-border); font-weight: 700;
+    }
+    .jump-num {
+      width: 19px; height: 19px; border-radius: 5px; background: #edf2ef; color: var(--muted);
+      display: grid; place-items: center; font-size: 10px; font-weight: 700; flex-shrink: 0;
+    }
+    .jump-btn.active .jump-num { background: var(--primary); color: #fff; }
+    .desk-tool-btn {
+      width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-strong);
+      background: #fff; color: var(--text); font-size: 11.5px; font-weight: 600;
+      text-align: left; display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 5px;
+    }
+    .desk-tool-btn:hover { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); }
+    .desk-tool-btn.warn:hover { border-color: var(--accent); background: var(--accent-soft); color: #92400e; }
+    .desk-foot {
+      border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px;
+      display: flex; gap: 6px;
+    }
+
+    /* Realistic Mobile Phone Frame */
+    .phone-frame {
+      width: var(--phone-w);
+      height: min(var(--phone-h), calc(100vh - 36px));
+      background: #0f1713;
+      border-radius: 44px;
+      padding: 11px;
+      box-shadow:
+        0 28px 65px rgba(15, 23, 19, 0.28),
+        0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+      position: relative;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .phone-screen {
+      flex: 1;
+      background: var(--app-bg);
+      border-radius: 34px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .phone-island {
+      position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+      width: 96px; height: 24px; background: #0b120e; border-radius: 99px; z-index: 60;
+      display: flex; align-items: center; justify-content: flex-end; padding-right: 9px;
+      pointer-events: none;
+    }
+    .phone-island::after {
+      content: ""; width: 8px; height: 8px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #2a3e54, #0f1821);
+    }
+
+    /* Simulated Mobile Status Bar */
+    .status-bar {
+      height: 36px; flex-shrink: 0;
+      padding: 8px 20px 0;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11.5px; font-weight: 700; color: var(--text);
+      background: var(--surface); z-index: 50;
+    }
+    .status-bar.dark { background: #064e3b; color: #fff; }
+    .status-icons { display: flex; align-items: center; gap: 5px; }
+    .status-icons svg { width: 13px; height: 13px; }
+
+    /* Top App Header inside Mobile */
+    .app-header {
+      background: var(--surface);
+      padding: 8px 14px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+      flex-shrink: 0; z-index: 40;
+    }
+    .app-header.clean { border-bottom: 0; padding-bottom: 6px; }
+    .app-back {
+      width: 34px; height: 34px; border-radius: 10px;
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .app-back:active { transform: scale(0.94); background: var(--surface-soft); }
+    .app-back svg { width: 18px; height: 18px; }
+    .header-title { font-size: 15.5px; font-weight: 700; letter-spacing: -0.015em; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .header-action {
+      width: 34px; height: 34px; border-radius: 10px; border: 0; background: var(--surface-soft);
+      color: var(--text); display: grid; place-items: center; position: relative; flex-shrink: 0;
+    }
+    .header-action svg { width: 17px; height: 17px; }
+    .notif-pip {
+      position: absolute; top: 6px; right: 7px; width: 7px; height: 7px;
+      border-radius: 50%; background: var(--danger); border: 1.5px solid #fff;
+    }
+
+    /* Scrollable App Viewport */
+    .app-viewport {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-viewport::-webkit-scrollbar { width: 3px; }
+    .app-viewport::-webkit-scrollbar-thumb { background: rgba(15,31,23,0.16); border-radius: 99px; }
+    .pad { padding: 12px 14px 20px; }
+    .pad-lg { padding: 18px 18px 24px; }
+
+    /* Bottom Navigation Bar */
+    .bottom-nav {
+      height: 62px; flex-shrink: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      padding: 4px 6px 6px; z-index: 45;
+    }
+    .bnav-btn {
+      border: 0; background: transparent; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      font-size: 10px; font-weight: 600; position: relative; border-radius: 10px;
+    }
+    .bnav-btn svg { width: 20px; height: 20px; }
+    .bnav-btn.active { color: var(--primary); }
+    .bnav-btn.active::before {
+      content: ""; position: absolute; top: -4px; width: 24px; height: 3px;
+      border-radius: 0 0 4px 4px; background: var(--primary);
+    }
+    .cart-badge {
+      position: absolute; top: 3px; left: calc(50% + 5px);
+      min-width: 17px; height: 17px; padding: 0 4px;
+      background: var(--danger); color: #fff; border-radius: 99px;
+      font-size: 10px; font-weight: 700; display: grid; place-items: center;
+      border: 1.5px solid #fff;
+    }
+
+    /* Sticky Bottom Action Bar (Cart / Checkout / Product Detail) */
+    .sticky-cta {
+      flex-shrink: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 -4px 16px rgba(15, 31, 23, 0.06);
+      z-index: 44;
+    }
+
+    .home-indicator {
+      height: 16px; background: var(--surface); flex-shrink: 0;
+      display: grid; place-items: center;
+    }
+    .home-indicator.dark { background: #064e3b; }
+    .home-indicator span { width: 118px; height: 4px; border-radius: 99px; background: rgba(15, 31, 23, 0.22); }
+    .home-indicator.dark span { background: rgba(255,255,255,0.45); }
+
+    /* Mobile UI Components */
+    .m-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px; box-shadow: var(--shadow-sm);
+    }
+    .btn {
+      border: 1px solid var(--border-strong); background: #fff; color: var(--text);
+      padding: 9px 14px; border-radius: 10px; font-weight: 700; font-size: 13px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.08s, background 0.14s;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-danger-outline { color: var(--danger); border-color: var(--danger-border); background: #fff; }
+    .btn-soft { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-dark); }
+    .btn-block { width: 100%; padding: 12px 16px; font-size: 14px; border-radius: 12px; }
+    .btn-sm { padding: 6px 10px; font-size: 11.5px; border-radius: 8px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7.5px; border-radius: 99px; font-size: 10.5px; font-weight: 700; white-space: nowrap;
+    }
+    .b-emerald { background: var(--primary-soft); color: var(--primary-dark); border: 1px solid var(--primary-border); }
+    .b-red { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); }
+    .b-amber { background: var(--accent-soft); color: #b45309; border: 1px solid #fde68a; }
+    .b-blue { background: var(--info-soft); color: var(--info); border: 1px solid #bfdbfe; }
+    .b-purple { background: var(--purple-soft); color: var(--purple); border: 1px solid #ddd6fe; }
+    .b-slate { background: #f1f5f3; color: #475550; border: 1px solid #d5ddd8; }
+
+    .m-input, .m-select, .m-textarea {
+      width: 100%; border: 1.5px solid var(--border-strong); border-radius: 10px;
+      padding: 10px 12px; background: #fff; color: var(--text); outline: none; font-size: 13.5px;
+    }
+    .m-input:focus, .m-select:focus, .m-textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(5,150,105,0.12); }
+    .f-label { display: block; font-size: 11.5px; font-weight: 700; color: var(--text-2); margin-bottom: 5px; }
+
+    .search-pill {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--surface-soft); border: 1px solid var(--border);
+      border-radius: 11px; padding: 8px 12px;
+    }
+    .search-pill svg { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; }
+    .search-pill input {
+      border: 0; background: transparent; outline: none; width: 100%; font-size: 13px; color: var(--text);
+    }
+
+    /* Banner & Notices */
+    .hero-banner {
+      background: linear-gradient(125deg, #065f46 0%, #059669 60%, #10b981 100%);
+      color: #fff; border-radius: 16px; padding: 15px 16px;
+      position: relative; overflow: hidden;
+    }
+    .hero-banner::after {
+      content: ""; position: absolute; right: -22px; bottom: -26px;
+      width: 118px; height: 118px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .notice {
+      padding: 10px 12px; border-radius: 10px; font-size: 11.8px; line-height: 1.4;
+      display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--border);
+    }
+    .notice-amber { background: var(--accent-soft); border-color: #fde68a; color: #92400e; }
+    .notice-red { background: var(--danger-soft); border-color: var(--danger-border); color: #991b1b; }
+    .notice-blue { background: var(--info-soft); border-color: #bfdbfe; color: #1e3a8a; }
+    .notice-emerald { background: var(--primary-soft); border-color: var(--primary-border); color: #065f46; }
+
+    /* Horizontal Scroller & Chips */
+    .h-scroll {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .h-scroll::-webkit-scrollbar { display: none; }
+    .chip {
+      border: 1px solid var(--border-strong); background: #fff; color: var(--text-2);
+      padding: 6px 12px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .chip.purple.active { background: var(--purple); border-color: var(--purple); color: #fff; }
+
+    /* Category Tiles */
+    .cat-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .cat-tile {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 4px; text-align: center; display: flex; flex-direction: column;
+      align-items: center; gap: 5px;
+    }
+    .cat-tile:active { transform: scale(0.96); }
+    .cat-ico {
+      width: 42px; height: 42px; border-radius: 12px;
+      display: grid; place-items: center; font-size: 21px;
+    }
+    .cat-tile span { font-size: 10px; font-weight: 600; line-height: 1.2; color: var(--text-2); }
+
+    /* Product Cards */
+    .prod-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .prod-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: 8px; display: flex; flex-direction: column; position: relative;
+      box-shadow: var(--shadow-sm);
+    }
+    .prod-card.oos { opacity: 0.72; }
+    .prod-visual {
+      height: 100px; border-radius: 10px; display: grid; place-items: center;
+      font-size: 42px; position: relative; overflow: hidden; margin-bottom: 7px;
+      cursor: pointer;
+    }
+    .disc-tag {
+      position: absolute; top: 6px; left: 6px;
+      background: #0f1f17; color: #fff; font-size: 9.5px; font-weight: 700;
+      padding: 2px 5.5px; border-radius: 5px;
+    }
+    .imp-tag {
+      position: absolute; top: 6px; right: 6px;
+      background: var(--purple); color: #fff; font-size: 9px; font-weight: 700;
+      padding: 2px 5px; border-radius: 5px;
+    }
+    .oos-ribbon {
+      position: absolute; inset: auto 0 0 0; background: rgba(220, 38, 38, 0.9);
+      color: #fff; font-size: 9.5px; font-weight: 700; text-align: center; padding: 2px 0;
+      letter-spacing: 0.04em;
+    }
+    .prod-name {
+      font-size: 12px; font-weight: 700; line-height: 1.28; min-height: 31px;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      cursor: pointer;
+    }
+    .prod-unit { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .prod-bottom {
+      margin-top: auto; padding-top: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    }
+    .price-now { font-size: 13.5px; font-weight: 800; color: var(--text); }
+    .price-mrp { font-size: 10px; color: var(--muted); text-decoration: line-through; display: block; line-height: 1; }
+
+    .add-btn {
+      border: 1.5px solid var(--primary); background: var(--primary-soft); color: var(--primary-dark);
+      padding: 5px 12px; border-radius: 8px; font-size: 11px; font-weight: 800;
+    }
+    .add-btn:disabled { border-color: #cbd5d0; background: #f1f5f3; color: #94a3a0; }
+    .qty-box {
+      display: inline-flex; align-items: center; background: var(--primary); color: #fff;
+      border-radius: 8px; overflow: hidden; height: 28px;
+    }
+    .qty-box button {
+      border: 0; background: transparent; color: #fff; width: 25px; height: 100%;
+      font-weight: 800; font-size: 14px; display: grid; place-items: center;
+    }
+    .qty-box span { min-width: 20px; text-align: center; font-size: 11.5px; font-weight: 700; }
+
+    /* Splash Screen */
+    .splash-wrap {
+      flex: 1;
+      background: linear-gradient(160deg, #064e3b 0%, #059669 55%, #10b981 100%);
+      color: #fff; display: flex; flex-direction: column;
+      align-items: center; justify-content: space-between;
+      padding: 68px 26px 40px; text-align: center;
+    }
+    .splash-icon {
+      width: 92px; height: 92px; border-radius: 26px; background: rgba(255,255,255,0.18);
+      backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.32);
+      display: grid; place-items: center; font-size: 46px; margin: 0 auto 20px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.22);
+    }
+
+    /* OTP Boxes */
+    .otp-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    .otp-box {
+      height: 50px; border: 1.5px solid var(--border-strong); border-radius: 12px;
+      text-align: center; font-size: 20px; font-weight: 800; background: #fff; outline: none;
+    }
+    .otp-box:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(5,150,105,0.16); }
+
+    /* Timeline (No GPS Map) */
+    .v-timeline { display: flex; flex-direction: column; gap: 0; padding: 4px 0; }
+    .vt-item { display: flex; gap: 12px; position: relative; padding-bottom: 16px; }
+    .vt-item:last-child { padding-bottom: 0; }
+    .vt-item::before {
+      content: ""; position: absolute; left: 10px; top: 22px; bottom: 0; width: 2px;
+      background: var(--border-strong);
+    }
+    .vt-item:last-child::before { display: none; }
+    .vt-item.done::before { background: var(--primary); }
+    .vt-dot {
+      width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+      border: 2px solid var(--border-strong); background: #fff; color: var(--muted);
+      display: grid; place-items: center; font-size: 10px; font-weight: 800; z-index: 1;
+    }
+    .vt-item.done .vt-dot { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .vt-item.current .vt-dot { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); box-shadow: 0 0 0 4px rgba(5,150,105,0.15); }
+    .vt-item.cancelled .vt-dot { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+    /* Radio Card (Addresses & Payments) */
+    .pick-card {
+      border: 1.5px solid var(--border); border-radius: 13px; padding: 12px;
+      background: #fff; display: flex; gap: 10px; align-items: flex-start; cursor: pointer;
+    }
+    .pick-card.selected { border-color: var(--primary); background: #f2fbf7; }
+    .radio-dot {
+      width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border-strong);
+      flex-shrink: 0; margin-top: 2px; display: grid; place-items: center;
+    }
+    .pick-card.selected .radio-dot { border-color: var(--primary); }
+    .pick-card.selected .radio-dot::after {
+      content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--primary);
+    }
+
+    /* Profile Menu Rows */
+    .menu-row {
+      display: flex; align-items: center; gap: 12px; padding: 12px 13px;
+      border-bottom: 1px solid var(--border); background: #fff; width: 100%;
+      border-left: 0; border-right: 0; border-top: 0; text-align: left;
+    }
+    .menu-row:last-child { border-bottom: 0; }
+    .menu-row:active { background: var(--surface-soft); }
+    .menu-ico {
+      width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+
+    /* In-phone Toast & Bottom Sheet Modal */
+    .phone-toast {
+      position: absolute; bottom: 76px; left: 14px; right: 14px; z-index: 80;
+      background: #0f1f17; color: #fff; padding: 10px 13px; border-radius: 11px;
+      font-size: 12px; font-weight: 600; text-align: center;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.22);
+      animation: popUp 0.18s ease;
+    }
+    .phone-toast.error { background: #991b1b; }
+    .phone-toast.warn { background: #92400e; }
+    @keyframes popUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .sheet-backdrop {
+      position: absolute; inset: 0; background: rgba(15, 31, 23, 0.48);
+      z-index: 90; display: none; align-items: flex-end; justify-content: center;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .sheet {
+      background: #fff; width: 100%; max-height: 86%; border-radius: 22px 22px 0 0;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.2);
+      animation: slideSheet 0.2s ease;
+    }
+    @keyframes slideSheet { from { transform: translateY(40px); opacity: 0.7; } to { transform: translateY(0); opacity: 1; } }
+    .sheet-handle { width: 38px; height: 4px; background: #cbd5d0; border-radius: 99px; margin: 10px auto 4px; flex-shrink: 0; }
+    .sheet-head {
+      padding: 8px 16px 12px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .sheet-body { padding: 14px 16px 20px; overflow-y: auto; }
+
+    /* Progress bar for Min Order Value */
+    .prog-track { height: 7px; border-radius: 99px; background: #e2e8e4; overflow: hidden; margin-top: 6px; }
+    .prog-fill { height: 100%; background: var(--primary); transition: width 0.25s; }
+
+    /* Success Check Circle */
+    .success-ring {
+      width: 78px; height: 78px; border-radius: 50%; background: var(--primary-soft);
+      border: 3px solid var(--primary); color: var(--primary);
+      display: grid; place-items: center; margin: 0 auto 14px; font-size: 38px;
+    }
+
+    /* Collapse desktop chrome automatically on real mobile screens */
+    @media (max-width: 780px) {
+      .desk-panel { display: none; }
+      .stage { padding: 0; gap: 0; }
+      .phone-frame {
+        width: 100%; height: 100dvh; max-height: none;
+        border-radius: 0; padding: 0; box-shadow: none; background: transparent;
+      }
+      .phone-screen { border-radius: 0; }
+      .phone-island, .home-indicator { display: none; }
+    }
+  
+    /* ===== GPS MAP & RBAC SHARED STYLES ===== */
+    .gps-map-card {
+      background: #e9f1ee; border: 1.5px solid #c6d6cf; border-radius: 14px;
+      overflow: hidden; position: relative; box-shadow: inset 0 1px 4px rgba(15,23,42,0.06);
+    }
+    .gps-map-card svg { display: block; width: 100%; height: auto; user-select: none; }
+    .gps-hud-top {
+      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 6;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none;
+    }
+    .gps-pill {
+      background: rgba(255,255,255,0.95); backdrop-filter: blur(8px);
+      border: 1px solid rgba(15,23,42,0.12); border-radius: 99px;
+      padding: 3.5px 9px; font-size: 10.5px; font-weight: 700; color: #0f172a;
+      display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 2px 8px rgba(15,23,42,0.1);
+      pointer-events: auto;
+    }
+    .gps-live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #10b981;
+      animation: gpsPulseDot 1.4s infinite;
+    }
+    .gps-live-dot.paused { background: #94a3b8; animation: none; }
+    .gps-live-dot.amber { background: #f59e0b; }
+    .gps-live-dot.red { background: #dc2626; }
+    @keyframes gpsPulseDot {
+      0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.6); }
+      70% { box-shadow: 0 0 0 6px rgba(16,185,129,0); }
+      100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+    }
+    .gps-hud-bottom {
+      background: #fff; border-top: 1px solid #d5e0db;
+      padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11.5px; flex-wrap: wrap;
+    }
+    .gps-legend {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 10.5px; color: #475569;
+    }
+    .gps-leg-item { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+    .gps-swatch { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .gps-rbac-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; font-size: 11px;
+    }
+    .gps-rbac-item {
+      padding: 6px 8px; border-radius: 8px; border: 1px solid #e2e8f0;
+      display: flex; align-items: center; gap: 6px; font-weight: 600;
+    }
+    .gps-rbac-item.allow { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .gps-rbac-item.deny { background: #f8fafc; border-color: #cbd5e1; color: #64748b; }
+    .gps-marker-pulse { animation: markerRing 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+    @keyframes markerRing {
+      0% { transform: scale(0.75); opacity: 0.7; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    .gps-ctrl-bar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+    }
+    .gps-scrubber { flex: 1; min-width: 140px; accent-color: #059669; }
+    .gps-pin-badge {
+      display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono);
+      font-size: 10.5px; background: #f1f5f9; border: 1px solid #cbd5e1;
+      padding: 2px 6px; border-radius: 5px; color: #334155;
+    }
+    .gps-disclosure-box {
+      background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 12px; padding: 12px;
+      font-size: 12px; color: #1e3a8a; line-height: 1.45;
+    }
+    .gps-disclosure-box strong { color: #1e40af; }
+    .gps-fleet-layout {
+      display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr); gap: 16px;
+    }
+    @media (max-width: 1020px) {
+      .gps-fleet-layout { grid-template-columns: 1fr; }
+    }
+    .gps-rider-row {
+      border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 12px;
+      background: #fff; cursor: pointer; transition: all 0.14s; margin-bottom: 8px;
+    }
+    .gps-rider-row:hover { border-color: #94a3b8; }
+    .gps-rider-row.selected { border-color: #059669; background: #f0fdf4; }
+    .gps-rider-row.masked { background: #f8fafc; border-style: dashed; opacity: 0.86; }
+
+    /* Native Android APK WebView mode */
+    body.native-shell .desk-panel,
+    body.native-shell .phone-island,
+    body.native-shell .status-bar,
+    body.native-shell .home-indicator { display: none !important; }
+    body.native-shell .stage { padding: 0; gap: 0; min-height: 100dvh; }
+    body.native-shell .phone-frame {
+      width: 100%; max-width: none; height: 100dvh; max-height: none;
+      border-radius: 0; padding: 0; box-shadow: none; background: transparent; border: 0;
+    }
+    body.native-shell .phone-screen { border-radius: 0; }
+
+  </style>
+</head>
+<body>
+
+<div class="stage">
+  <!-- ===== DESKTOP DEMO NAVIGATOR (Hidden automatically on real mobile screens) ===== -->
+  <aside class="desk-panel" aria-label="Prototype Controls">
+    <div class="desk-head">
+      <div class="desk-logo">FK</div>
+      <div>
+        <div class="desk-title">FreshKart Customer App</div>
+        <div class="desk-sub">Mobile Prototype · All 17 Screens</div>
+      </div>
+    </div>
+
+    <div class="desk-scroll">
+      <div class="desk-sec-lbl">Jump to Screen (1–17)</div>
+      <div id="desk-screen-list" class="desk-screen-grid"></div>
+
+      <div class="desk-sec-lbl" style="margin-top:14px;">Edge-Case Simulators</div>
+      <button class="desk-tool-btn warn" onclick="simulateCartDrift()">
+        <span>Trigger Price / Stock Change</span><span>⚡</span>
+      </button>
+      <button class="desk-tool-btn" onclick="advanceActiveOrder()">
+        <span>Advance Latest Order Status</span><span>▸</span>
+      </button>
+      <button class="desk-tool-btn" onclick="toggleCustGpsPlay()">
+        <span id="cust-gps-play-lbl">Pause Live Rider GPS</span><span>🛰️</span>
+      </button>
+      <button class="desk-tool-btn" onclick="toggleCustomerAssignedPolicy()">
+        <span id="cust-rbac-policy-lbl">Policy: Assigned+ Visible</span><span>🔐</span>
+      </button>
+      <button class="desk-tool-btn" onclick="toggleFrameless()">
+        <span id="frame-toggle-lbl">Full-Height View (No Bezel)</span><span>⤢</span>
+      </button>
+    </div>
+
+    <div class="desk-foot">
+      <button class="btn btn-sm" style="flex:1;" onclick="resetDemo()">Reset Data</button>
+      <button class="btn btn-primary btn-sm" style="flex:1;" onclick="go('home')">Go Home</button>
+    </div>
+  </aside>
+
+  <!-- ===== MOBILE PHONE VIEWPORT ===== -->
+  <div class="phone-frame">
+    <div class="phone-screen" id="phone-screen">
+      <div class="phone-island"></div>
+
+      <!-- Status Bar -->
+      <div id="status-bar" class="status-bar">
+        <span id="sb-time">9:41</span>
+        <div class="status-icons">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 18h3v-4H2v4zm5 0h3v-8H7v8zm5 0h3V6h-3v12zm5 0h3V2h-3v16z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="7" width="17" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="9" width="11" height="6" rx="1"/><rect x="20" y="10" width="2" height="4" rx="0.5"/></svg>
+        </div>
+      </div>
+
+      <!-- Dynamic App Header -->
+      <div id="app-header" class="app-header hidden"></div>
+
+      <!-- Scrollable Content -->
+      <div id="app-viewport" class="app-viewport"></div>
+
+      <!-- Sticky CTA Bar (for Product Detail, Cart, Checkout, Payment) -->
+      <div id="sticky-cta" class="sticky-cta hidden"></div>
+
+      <!-- Bottom Navigation Bar -->
+      <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Bottom Navigation"></nav>
+
+      <!-- Home Indicator -->
+      <div id="home-indicator" class="home-indicator"><span></span></div>
+
+      <!-- Bottom Sheet Modal (Razorpay Mock / Cancel / Delete / Receipt) -->
+      <div id="sheet-backdrop" class="sheet-backdrop" onclick="if(event.target===this) closeSheet()">
+        <div class="sheet">
+          <div class="sheet-handle"></div>
+          <div class="sheet-head">
+            <h3 id="sheet-title" style="font-size:15px;font-weight:700;">Sheet</h3>
+            <button class="app-back" style="width:30px;height:30px;" onclick="closeSheet()">&times;</button>
+          </div>
+          <div id="sheet-body" class="sheet-body"></div>
+        </div>
+      </div>
+
+      <!-- Toast Holder -->
+      <div id="toast-holder"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'freshkart_customer_app_v2';
+
+  // Synced with FreshKart Admin Portal catalog & store settings
+  const STORE = {
+    name: 'FreshKart Supermarket',
+    address: 'No. 42, 2nd Avenue, Anna Nagar, Chennai - 600040',
+    flatDeliveryFee: 25,
+    minOrderValue: 199,
+    cancellationCutoff: 'Packing',
+    serviceablePins: ['600040', '600099', '600028', '600018', '600010'],
+    hours: '07:00 AM – 10:00 PM',
+    fssai: '12425002001845',
+    grievanceOfficer: 'R. Karthikeyan',
+    grievanceEmail: 'grievance@freshkart-demo.in',
+    grievancePhone: '+91 44 2621 4400'
+  };
+
+  const CATEGORIES = [
+    { name: 'Vegetables & Fruits', short: 'Veg & Fruits', emoji: '🥬', bg: '#e9f9ef' },
+    { name: 'Dairy & Bakery', short: 'Dairy', emoji: '🥛', bg: '#ebf3ff' },
+    { name: 'Staples & Rice', short: 'Staples', emoji: '🌾', bg: '#fff7e6' },
+    { name: 'Beverages', short: 'Beverages', emoji: '☕', bg: '#f6ede6' },
+    { name: 'Snacks', short: 'Snacks', emoji: '🍪', bg: '#fff1e6' },
+    { name: 'Household Care', short: 'Household', emoji: '🧴', bg: '#edfbf2' },
+    { name: 'Personal Care', short: 'Personal', emoji: '🧼', bg: '#e8f7ff' },
+    { name: 'Imported Gourmet', short: 'Imported', emoji: '🫒', bg: '#f5f0ff' }
+  ];
+
+  const SEED_PRODUCTS = [
+    { id: 'PRD-001', sku: 'FK-VEG-01', name: 'Organic Tomato (Country)', category: 'Vegetables & Fruits', unit: '1 kg', mrp: 68, price: 54, inStock: true, isImported: false, origin: 'India', emoji: '🍅', tint: '#fee2e2', desc: 'Farm-fresh country tomatoes harvested daily. Ideal for curries, rasam, and everyday cooking.' },
+    { id: 'PRD-002', sku: 'FK-VEG-02', name: 'Fresh Small Onion (Sambar)', category: 'Vegetables & Fruits', unit: '500 g', mrp: 65, price: 52, inStock: true, isImported: false, origin: 'India', emoji: '🧅', tint: '#f3e8ff', desc: 'Cleaned shallots sourced fresh for authentic South Indian sambar, chutneys, and gravies.' },
+    { id: 'PRD-003', sku: 'FK-DRY-01', name: 'Aavin Full Cream Milk', category: 'Dairy & Bakery', unit: '500 ml', mrp: 30, price: 30, inStock: true, isImported: false, origin: 'India', emoji: '🥛', tint: '#dbeafe', desc: 'Pasteurised homogenised full cream milk delivered chilled. Shelf-life verified at dispatch.' },
+    { id: 'PRD-004', sku: 'FK-DRY-02', name: 'Amul Butter Pasteurised', category: 'Dairy & Bakery', unit: '100 g', mrp: 60, price: 58, inStock: false, isImported: false, origin: 'India', emoji: '🧈', tint: '#fef3c7', desc: 'Classic salted table butter. Currently marked Out of Stock by store manager.' },
+    { id: 'PRD-005', sku: 'FK-STP-01', name: 'Ponni Boiled Rice Premium', category: 'Staples & Rice', unit: '5 kg', mrp: 385, price: 349, inStock: true, isImported: false, origin: 'India', emoji: '🍚', tint: '#dcfce7', desc: 'Aged single-boiled Ponni rice with soft fluffy texture. Zero artificial polishing.' },
+    { id: 'PRD-006', sku: 'FK-STP-02', name: 'Idhayam Gingelly Oil', category: 'Staples & Rice', unit: '1 L', mrp: 420, price: 389, inStock: true, isImported: false, origin: 'India', emoji: '🫙', tint: '#fef9c3', desc: 'Pure cold-pressed sesame oil packed in food-grade bottle for traditional cooking.' },
+    { id: 'PRD-007', sku: 'FK-STP-03', name: 'Tata Salt Vacuum Evaporated', category: 'Staples & Rice', unit: '1 kg', mrp: 28, price: 27, inStock: true, isImported: false, origin: 'India', emoji: '🧂', tint: '#e0f2fe', desc: 'Iodised vacuum-evaporated free-flow salt in sealed moisture-proof pouch.' },
+    { id: 'PRD-008', sku: 'FK-BEV-01', name: 'Bru Instant Coffee Jar', category: 'Beverages', unit: '100 g', mrp: 210, price: 185, inStock: true, isImported: false, origin: 'India', emoji: '☕', tint: '#ede2d8', desc: 'Rich blend of roasted Arabica and Robusta coffee with chicory for café-style aroma.' },
+    { id: 'PRD-009', sku: 'FK-SNK-01', name: 'Britannia Good Day Cashew', category: 'Snacks', unit: '200 g', mrp: 45, price: 40, inStock: true, isImported: false, origin: 'India', emoji: '🍪', tint: '#ffedd5', desc: 'Crispy golden cookies loaded with roasted cashew bits. Great tea-time snack.' },
+    { id: 'PRD-010', sku: 'FK-HHC-01', name: 'Vim Dishwash Gel Lemon', category: 'Household Care', unit: '500 ml', mrp: 135, price: 118, inStock: false, isImported: false, origin: 'India', emoji: '🍋', tint: '#dcfce7', desc: 'Concentrated lemon dishwash gel. Currently marked Out of Stock by store manager.' },
+    { id: 'PRD-011', sku: 'FK-IMP-01', name: 'Extra Virgin Olive Oil', category: 'Imported Gourmet', unit: '500 ml', mrp: 899, price: 780, inStock: true, isImported: true, origin: 'Spain', emoji: '🫒', tint: '#ecfccb', desc: 'First cold-pressed imported extra virgin olive oil for salads, pasta, and sautéing.' },
+    { id: 'PRD-012', sku: 'FK-IMP-02', name: 'Hass Avocados (Pack of 2)', category: 'Imported Gourmet', unit: '350 g', mrp: 320, price: 275, inStock: true, isImported: true, origin: 'Peru', emoji: '🥑', tint: '#dcfce7', desc: 'Creamy imported Hass avocados, hand-checked for ripeness before packing.' },
+    { id: 'PRD-013', sku: 'FK-PER-01', name: 'Dove Cream Beauty Bath Bar', category: 'Personal Care', unit: '3 x 100 g', mrp: 195, price: 172, inStock: true, isImported: false, origin: 'India', emoji: '🧼', tint: '#e0f2fe', desc: 'Mild moisturising cleanser bar multipack suitable for daily family use.' },
+    { id: 'PRD-014', sku: 'FK-VEG-03', name: 'Tender Coconut (Fresh)', category: 'Vegetables & Fruits', unit: '1 pc', mrp: 60, price: 52, inStock: false, isImported: false, origin: 'India', emoji: '🥥', tint: '#ccfbf1', desc: 'Naturally hydrating tender green coconut. Currently marked Out of Stock.' }
+  ];
+
+  const ORDER_FLOW = ['Payment Pending', 'Confirmed', 'Packing', 'Assigned', 'Out for Delivery', 'Delivered'];
+  const STATUS_BADGE = {
+    'Payment Pending': 'b-slate',
+    'Confirmed': 'b-blue',
+    'Packing': 'b-amber',
+    'Assigned': 'b-purple',
+    'Out for Delivery': 'b-blue',
+    'Delivered': 'b-emerald',
+    'Cancelled': 'b-red'
+  };
+
+  // All 17 SRS Customer App Screens
+  const SCREENS = [
+    { id: 'splash', num: 1, title: 'Splash Screen' },
+    { id: 'login', num: 2, title: 'Login (+91 Mobile)' },
+    { id: 'otp', num: 3, title: 'OTP Verification' },
+    { id: 'home', num: 4, title: 'Home Screen' },
+    { id: 'categories', num: 5, title: 'Product Categories' },
+    { id: 'products', num: 6, title: 'Product Listing & Search' },
+    { id: 'product-detail', num: 7, title: 'Product Details' },
+    { id: 'cart', num: 8, title: 'Shopping Cart' },
+    { id: 'addresses', num: 9, title: 'Address Selection' },
+    { id: 'address-form', num: 10, title: 'Add / Edit Address' },
+    { id: 'checkout', num: 11, title: 'Checkout Summary' },
+    { id: 'payment', num: 12, title: 'Payment (Razorpay/COD)' },
+    { id: 'confirmation', num: 13, title: 'Order Confirmation' },
+    { id: 'order-detail', num: 14, title: 'Order Details & Timeline' },
+    { id: 'orders', num: 15, title: 'Order History' },
+    { id: 'profile', num: 16, title: 'Customer Profile' },
+    { id: 'notifications', num: 17, title: 'Notifications' }
+  ];
+
+  function createSeedState() {
+    return {
+      loggedIn: true,
+      user: {
+        id: 'CUS-201',
+        name: 'Lakshmi Narayanan',
+        phone: '+91 98410 22334',
+        email: 'lakshmi.n@mail.in',
+        deletionPending: false
+      },
+      pendingPhone: '9841022334',
+      products: JSON.parse(JSON.stringify(SEED_PRODUCTS)),
+      cart: [
+        { productId: 'PRD-001', qty: 2, snapPrice: 54 },
+        { productId: 'PRD-003', qty: 2, snapPrice: 30 },
+        { productId: 'PRD-008', qty: 1, snapPrice: 185 }
+      ],
+      cartAlerts: [],
+      addresses: [
+        { id: 'ADDR-1', label: 'Home', name: 'Lakshmi Narayanan', phone: '9841022334', line1: '18, 6th Main Road, Anna Nagar West', landmark: 'Near Tower Park', city: 'Chennai', pin: '600040' },
+        { id: 'ADDR-2', label: 'Work', name: 'Lakshmi Narayanan', phone: '9841022334', line1: '74, SRP Colony, Kolathur', landmark: 'Opp. Bus Stand', city: 'Chennai', pin: '600099' }
+      ],
+      selectedAddressId: 'ADDR-1',
+      editingAddressId: null,
+      paymentMethod: 'Razorpay',
+      simulatePayFail: false,
+      consentChecked: false,
+      locPermission: { granted: false, scope: 'none', disclosed: false },
+      gpsSimPlaying: true,
+      gpsProgress: { 'ORD-2026-1045': 0.56, 'ORD-2026-1048': 0.14 },
+      mapPickPin: { lat: 13.0892, lng: 80.1975 },
+      gpsRbacPolicy: { customerSeeOnAssigned: true },
+      selectedProductId: 'PRD-001',
+      selectedOrderId: 'ORD-2026-1048',
+      lastPlacedOrderId: 'ORD-2026-1048',
+      orders: [
+        {
+          id: 'ORD-2026-1048', date: '2026-12-23 10:15 AM', status: 'Confirmed',
+          paymentMethod: 'Razorpay', paymentStatus: 'Captured', rzpId: 'pay_P9sQ2xL1aB8',
+          deliveryFee: 25, partnerName: null, partnerPhone: null, cancelReason: '',
+          pin: '600040', addressSnapshot: 'Home — 18, 6th Main Road, Anna Nagar West, Chennai - 600040',
+          items: [
+            { name: 'Ponni Boiled Rice Premium', unit: '5 kg', qty: 1, price: 349, emoji: '🍚' },
+            { name: 'Idhayam Gingelly Oil', unit: '1 L', qty: 1, price: 389, emoji: '🫙' },
+            { name: 'Aavin Full Cream Milk', unit: '500 ml', qty: 2, price: 30, emoji: '🥛' }
+          ],
+          timeline: [
+            { status: 'Payment Pending', time: '10:14 AM', note: 'Razorpay order created' },
+            { status: 'Confirmed', time: '10:15 AM', note: 'Payment verified via HMAC webhook' }
+          ]
+        },
+        {
+          id: 'ORD-2026-1045', date: '2026-12-23 08:40 AM', status: 'Assigned',
+          paymentMethod: 'COD', paymentStatus: 'Cash Pending', rzpId: '—',
+          deliveryFee: 25, partnerName: 'Arjun Murugan', partnerPhone: '+91 98402 11045', cancelReason: '',
+          pin: '600040', addressSnapshot: 'Home — 18, 6th Main Road, Anna Nagar West, Chennai - 600040',
+          items: [
+            { name: 'Idhayam Gingelly Oil', unit: '1 L', qty: 1, price: 389, emoji: '🫙' },
+            { name: 'Bru Instant Coffee Jar', unit: '100 g', qty: 1, price: 185, emoji: '☕' },
+            { name: 'Organic Tomato (Country)', unit: '1 kg', qty: 1, price: 54, emoji: '🍅' }
+          ],
+          timeline: [
+            { status: 'Confirmed', time: '08:40 AM', note: 'Cash on Delivery order placed' },
+            { status: 'Packing', time: '08:51 AM', note: 'Items being picked at store' },
+            { status: 'Assigned', time: '09:05 AM', note: 'Assigned to Arjun Murugan' }
+          ]
+        },
+        {
+          id: 'ORD-2026-1031', date: '2026-12-20 05:10 PM', status: 'Delivered',
+          paymentMethod: 'Razorpay', paymentStatus: 'Captured', rzpId: 'pay_P8vR44mN9',
+          deliveryFee: 25, partnerName: 'Prakash Selvam', partnerPhone: '+91 98403 88412', cancelReason: '',
+          pin: '600099', addressSnapshot: 'Work — 74, SRP Colony, Kolathur, Chennai - 600099',
+          items: [
+            { name: 'Britannia Good Day Cashew', unit: '200 g', qty: 2, price: 40, emoji: '🍪' },
+            { name: 'Tata Salt Vacuum Evaporated', unit: '1 kg', qty: 1, price: 27, emoji: '🧂' },
+            { name: 'Hass Avocados (Pack of 2)', unit: '350 g', qty: 1, price: 275, emoji: '🥑' }
+          ],
+          timeline: [
+            { status: 'Confirmed', time: '05:10 PM', note: 'Online payment verified' },
+            { status: 'Packing', time: '05:18 PM', note: 'Store packed all items' },
+            { status: 'Assigned', time: '05:27 PM', note: 'Assigned to Prakash Selvam' },
+            { status: 'Out for Delivery', time: '05:35 PM', note: 'Partner left the store' },
+            { status: 'Delivered', time: '06:02 PM', note: 'Handed over at doorstep' }
+          ]
+        }
+      ],
+      notifications: [
+        { id: 'NT-1', title: 'Order Confirmed', body: 'ORD-2026-1048 (₹823) payment verified. Store will start packing shortly.', time: '8 mins ago', read: false, orderId: 'ORD-2026-1048' },
+        { id: 'NT-2', title: 'Partner Assigned', body: 'Arjun Murugan is assigned to deliver ORD-2026-1045 (COD ₹653).', time: '1 hr ago', read: false, orderId: 'ORD-2026-1045' },
+        { id: 'NT-3', title: 'Order Delivered', body: 'ORD-2026-1031 was delivered successfully. Tap to view digital receipt.', time: 'Dec 20', read: true, orderId: 'ORD-2026-1031' }
+      ],
+      filters: {
+        search: '',
+        category: 'All',
+        importedOnly: false,
+        inStockOnly: false,
+        orderTab: 'Active'
+      }
+    };
+  }
+
+  let state = loadState();
+  let screen = 'home';
+  let historyStack = [];
+  let otpTimer = 0;
+  let otpInterval = null;
+  let toastTimeout = null;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return createSeedState();
+  }
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  // ---------- ICONS ----------
+  const IC = {
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></svg>',
+    grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>',
+    cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L22 7H6"/></svg>',
+    bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>'
+  };
+
+  // ---------- HELPERS ----------
+  function esc(v) { return String(v ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
+  function inr(n) { return '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+  function prodById(id) { return state.products.find(p => p.id === id); }
+  function cartQty(id) { const r = state.cart.find(c => c.productId === id); return r ? r.qty : 0; }
+  function cartCount() { return state.cart.reduce((s, c) => s + c.qty, 0); }
+  function cartSubtotal() { return state.cart.reduce((s, c) => { const p = prodById(c.productId); return s + (p && p.inStock ? p.price * c.qty : 0); }, 0); }
+  function cartMrpTotal() { return state.cart.reduce((s, c) => { const p = prodById(c.productId); return s + (p && p.inStock ? p.mrp * c.qty : 0); }, 0); }
+  function cartHasOOS() { return state.cart.some(c => { const p = prodById(c.productId); return !p || !p.inStock; }); }
+  function selAddr() { return state.addresses.find(a => a.id === state.selectedAddressId) || state.addresses[0]; }
+  function orderSubtotal(o) { return o.items.reduce((s, it) => s + it.qty * it.price, 0); }
+  function orderTotal(o) { return orderSubtotal(o) + (o.deliveryFee || 0); }
+  function unreadNotifs() { return state.notifications.filter(n => !n.read).length; }
+  function isServiceable(pin) { return STORE.serviceablePins.includes(String(pin || '').trim()); }
+  function discPct(p) { return p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0; }
+
+  function toast(msg, type = 'normal') {
+    const h = document.getElementById('toast-holder');
+    h.innerHTML = `<div class="phone-toast ${type}">${esc(msg)}</div>`;
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => { h.innerHTML = ''; }, 2600);
+  }
+
+  function openSheet(title, bodyHtml) {
+    document.getElementById('sheet-title').textContent = title;
+    document.getElementById('sheet-body').innerHTML = bodyHtml;
+    document.getElementById('sheet-backdrop').classList.add('open');
+  }
+  function closeSheet() { document.getElementById('sheet-backdrop').classList.remove('open'); }
+
+  function go(next, opts = {}) {
+    if (opts.productId) state.selectedProductId = opts.productId;
+    if (opts.orderId) state.selectedOrderId = opts.orderId;
+    if (opts.category !== undefined) state.filters.category = opts.category;
+    if (opts.importedOnly !== undefined) state.filters.importedOnly = opts.importedOnly;
+    if (opts.editAddrId !== undefined) state.editingAddressId = opts.editAddrId;
+    if (opts.clearStack) historyStack = [];
+    else if (screen && screen !== next && !['splash', 'confirmation'].includes(screen)) {
+      if (historyStack[historyStack.length - 1] !== screen) historyStack.push(screen);
+      if (historyStack.length > 15) historyStack.shift();
+    }
+    screen = next;
+    closeSheet();
+    save();
+    render();
+    document.getElementById('app-viewport').scrollTop = 0;
+  }
+
+  function goBack() {
+    const prev = historyStack.pop();
+    if (prev) { screen = prev; render(); }
+    else go('home', { clearStack: true });
+  }
+
+  // ---------- CART MUTATIONS ----------
+  function addToCart(pid) {
+    const p = prodById(pid);
+    if (!p || !p.inStock) { toast('Item is currently out of stock', 'error'); return; }
+    const ex = state.cart.find(c => c.productId === pid);
+    if (ex) ex.qty++;
+    else state.cart.push({ productId: pid, qty: 1, snapPrice: p.price });
+    save();
+    toast(`${p.name} added to cart`);
+    renderKeepScroll();
+  }
+  function updateQty(pid, delta) {
+    const idx = state.cart.findIndex(c => c.productId === pid);
+    if (idx === -1) return;
+    state.cart[idx].qty += delta;
+    if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+    save();
+    renderKeepScroll();
+  }
+  function removeOOSFromCart() {
+    const before = state.cart.length;
+    state.cart = state.cart.filter(c => { const p = prodById(c.productId); return p && p.inStock; });
+    state.cartAlerts = state.cartAlerts.filter(a => a.kind !== 'oos');
+    save();
+    toast(`Removed ${before - state.cart.length} out-of-stock item(s)`);
+    render();
+  }
+  function acceptCartPrices() {
+    state.cart.forEach(c => { const p = prodById(c.productId); if (p) c.snapPrice = p.price; });
+    state.cartAlerts = state.cartAlerts.filter(a => a.kind !== 'price');
+    save();
+    toast('Updated cart to latest store prices');
+    render();
+  }
+  function renderKeepScroll() {
+    const vp = document.getElementById('app-viewport');
+    const st = vp.scrollTop;
+    render();
+    vp.scrollTop = st;
+  }
+
+  // ---------- REUSABLE PRODUCT CARD ----------
+  function productCardHtml(p) {
+    const q = cartQty(p.id);
+    const pct = discPct(p);
+    return `
+      <div class="prod-card ${p.inStock?'':'oos'}">
+        <div class="prod-visual" style="background:${p.tint};" onclick="go('product-detail',{productId:'${p.id}'})">
+          ${pct > 0 ? `<span class="disc-tag">${pct}% OFF</span>` : ''}
+          ${p.isImported ? `<span class="imp-tag">IMP</span>` : ''}
+          <span>${p.emoji}</span>
+          ${!p.inStock ? '<span class="oos-ribbon">OUT OF STOCK</span>' : ''}
+        </div>
+        <div class="prod-name" onclick="go('product-detail',{productId:'${p.id}'})">${esc(p.name)}</div>
+        <div class="prod-unit">${esc(p.unit)}${p.isImported ? ` · ${esc(p.origin)}` : ''}</div>
+        <div class="prod-bottom">
+          <div>
+            ${p.mrp > p.price ? `<span class="price-mrp">${inr(p.mrp)}</span>` : ''}
+            <span class="price-now">${inr(p.price)}</span>
+          </div>
+          ${!p.inStock
+            ? `<button class="add-btn" disabled>Out</button>`
+            : (q > 0
+              ? `<div class="qty-box"><button onclick="updateQty('${p.id}',-1)">−</button><span>${q}</span><button onclick="updateQty('${p.id}',1)">+</button></div>`
+              : `<button class="add-btn" onclick="addToCart('${p.id}')">ADD</button>`)}
+        </div>
+      </div>`;
+  }
+
+  // ---------- SCREEN 1: SPLASH ----------
+  function viewSplash() {
+    return `
+      <div class="splash-wrap">
+        <div style="margin-top:46px;">
+          <div class="splash-icon">🛒</div>
+          <h1 style="font-size:30px;font-weight:800;letter-spacing:-0.025em;">FreshKart</h1>
+          <p style="color:#d1fae5;font-size:13.5px;margin-top:6px;">Fresh groceries delivered to your doorstep</p>
+        </div>
+        <div style="width:100%;">
+          <div style="display:flex;justify-content:center;gap:14px;font-size:11.5px;color:#d1fae5;margin-bottom:24px;">
+            <span>✓ Flat ${inr(STORE.flatDeliveryFee)} Delivery</span>
+            <span>✓ Live Stock</span>
+            <span>✓ Razorpay / COD</span>
+          </div>
+          <button class="btn btn-block" style="background:#fff;color:#065f46;border-color:#fff;" onclick="go('login',{clearStack:true})">Get Started</button>
+          <button class="btn btn-block" style="margin-top:10px;background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.32);" onclick="state.loggedIn=true;save();go('home',{clearStack:true})">Explore Store as Demo User</button>
+          <div style="font-size:10.5px;color:rgba(255,255,255,0.7);margin-top:16px;">Open Daily · ${STORE.hours} · Chennai</div>
+        </div>
+      </div>`;
+  }
+
+  // ---------- SCREEN 2: LOGIN (+91 MOBILE) ----------
+  function viewLogin() {
+    return `
+      <div class="pad-lg" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+        <div>
+          <div style="width:54px;height:54px;border-radius:16px;background:var(--primary-soft);border:1px solid var(--primary-border);display:grid;place-items:center;font-size:28px;margin:16px 0 18px;">🛍️</div>
+          <h1 style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">Fresh groceries in minutes</h1>
+          <p class="muted mt-1" style="font-size:13px;">Sign in or create an account with your Indian mobile number.</p>
+
+          <form onsubmit="submitPhoneLogin(event)" class="mt-3" style="margin-top:26px;">
+            <label class="f-label">Mobile Number</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <div style="border:1.5px solid var(--border-strong);border-radius:10px;padding:10px 12px;background:var(--surface-soft);font-weight:700;font-size:13.5px;white-space:nowrap;">🇮🇳 +91</div>
+              <input id="inp-phone" class="m-input" type="tel" maxlength="10" inputmode="numeric" placeholder="Enter 10-digit mobile" value="${esc(state.pendingPhone)}" required />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" style="margin-top:18px;">Send OTP</button>
+          </form>
+
+          <div class="notice notice-blue mt-3">
+            <span>Demo OTP mode is active. Use any valid 10-digit number starting with 6–9 and enter <strong>123456</strong> on the next screen.</span>
+          </div>
+        </div>
+
+        <div class="text-center muted" style="font-size:11px;padding-top:18px;">
+          By continuing, you agree to our <a href="#" onclick="event.preventDefault();openPolicySheet()">Terms &amp; Privacy Policy</a>.<br/>
+          Serviceable in selected Chennai PIN codes.
+        </div>
+      </div>`;
+  }
+  function submitPhoneLogin(e) {
+    e.preventDefault();
+    const ph = document.getElementById('inp-phone').value.replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(ph)) { toast('Enter a valid 10-digit Indian mobile number', 'error'); return; }
+    state.pendingPhone = ph;
+    save();
+    startOtpTimer();
+    go('otp');
+    toast(`Demo OTP sent: 123456`);
+  }
+
+  // ---------- SCREEN 3: OTP VERIFICATION ----------
+  function startOtpTimer() {
+    clearInterval(otpInterval);
+    otpTimer = 30;
+    otpInterval = setInterval(() => {
+      otpTimer = Math.max(0, otpTimer - 1);
+      const el = document.getElementById('otp-timer');
+      if (el) el.textContent = otpTimer > 0 ? `Resend OTP in ${otpTimer}s` : 'Resend OTP';
+      if (otpTimer <= 0) clearInterval(otpInterval);
+    }, 1000);
+  }
+  function viewOtp() {
+    return `
+      <div class="pad-lg" style="flex:1;display:flex;flex-direction:column;">
+        <h2 style="font-size:21px;font-weight:800;margin-top:8px;">Verify OTP</h2>
+        <p class="muted mt-1" style="font-size:13px;">Enter the 6-digit code sent to <strong>+91 ${esc(state.pendingPhone)}</strong></p>
+
+        <div class="otp-row mt-3" style="margin-top:26px;">
+          ${[1,2,3,4,5,6].map((d,i) => `<input class="otp-box" id="otp-${i}" maxlength="1" inputmode="numeric" value="${d}" oninput="otpInput(${i},this)" />`).join('')}
+        </div>
+
+        <div class="flex justify-between items-center mt-3" style="font-size:12px;">
+          <span class="muted">Demo code: <strong>123456</strong></span>
+          <button type="button" style="border:0;background:transparent;color:var(--primary);font-weight:700;" id="otp-timer" onclick="if(otpTimer<=0){startOtpTimer();toast('Demo OTP resent: 123456');}">${otpTimer>0?`Resend OTP in ${otpTimer}s`:'Resend OTP'}</button>
+        </div>
+
+        <button class="btn btn-primary btn-block" style="margin-top:24px;" onclick="verifyOtp()">Verify &amp; Continue</button>
+        <button class="btn btn-block mt-2" onclick="goBack()">Change Mobile Number</button>
+      </div>`;
+  }
+  function otpInput(i, el) {
+    el.value = el.value.replace(/\D/g, '').slice(0, 1);
+    if (el.value && i < 5) { const nx = document.getElementById('otp-' + (i + 1)); if (nx) nx.focus(); }
+  }
+  function verifyOtp() {
+    const code = [0,1,2,3,4,5].map(i => (document.getElementById('otp-'+i)?.value || '')).join('');
+    if (code !== '123456') { toast('Invalid OTP. Use demo code 123456.', 'error'); return; }
+    state.loggedIn = true;
+    state.user.phone = '+91 ' + state.pendingPhone.slice(0,5) + ' ' + state.pendingPhone.slice(5);
+    clearInterval(otpInterval);
+    save();
+    toast('Welcome to FreshKart!');
+    go('home', { clearStack: true });
+  }
+
+  // ---------- SCREEN 4: HOME SCREEN ----------
+  function viewHome() {
+    const addr = selAddr();
+    const featured = state.products.filter(p => p.inStock).slice(0, 6);
+    const imported = state.products.filter(p => p.isImported);
+    const activeOrd = state.orders.find(o => ['Confirmed','Packing','Assigned','Out for Delivery'].includes(o.status));
+
+    return `
+      <div style="background:var(--surface);padding:10px 14px 12px;border-bottom:1px solid var(--border);">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div style="min-width:0;cursor:pointer;" onclick="go('addresses')">
+            <div style="font-size:10px;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:0.05em;">Delivering to · Flat ${inr(STORE.flatDeliveryFee)}</div>
+            <div class="flex items-center gap-1 fw-700" style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              ${IC.pin.replace('<svg', '<svg style="width:14px;height:14px;color:var(--primary);flex-shrink:0;"')}
+              <span style="overflow:hidden;text-overflow:ellipsis;">${addr ? `${esc(addr.label)} — ${esc(addr.pin)}` : 'Select Address'}</span>
+              <span style="font-size:11px;color:var(--muted);">▾</span>
+            </div>
+          </div>
+          <button class="header-action" onclick="go('notifications')" aria-label="Notifications">
+            ${IC.bell}
+            ${unreadNotifs() > 0 ? '<span class="notif-pip"></span>' : ''}
+          </button>
+        </div>
+
+        <div class="search-pill" onclick="go('products')" style="cursor:pointer;">
+          ${IC.search}
+          <span class="muted" style="font-size:13px;">Search rice, milk, tomato, olive oil...</span>
+        </div>
+      </div>
+
+      <div class="pad flex-col gap-3">
+        <!-- Hero Banner -->
+        <div class="hero-banner">
+          <div style="position:relative;z-index:1;">
+            <span class="badge" style="background:rgba(255,255,255,0.2);color:#fff;font-size:10px;">SINGLE-STORE FRESH GUARANTEE</span>
+            <h2 style="font-size:18px;font-weight:800;margin-top:7px;line-height:1.2;">Everyday essentials,<br/>flat ₹25 delivery</h2>
+            <p style="font-size:11.5px;color:#d1fae5;margin-top:4px;">Min order ₹199 · Open ${STORE.hours}</p>
+            <button class="btn btn-sm mt-2" style="background:#fff;color:#065f46;border:0;" onclick="go('products',{category:'All',importedOnly:false})">Shop Now →</button>
+          </div>
+          <div style="position:absolute;right:14px;bottom:10px;font-size:52px;z-index:1;filter:drop-shadow(0 6px 10px rgba(0,0,0,0.2));">🧺</div>
+        </div>
+
+        <!-- Active Order Banner -->
+        ${activeOrd ? `
+          <div class="m-card flex items-center justify-between gap-2" style="border-color:var(--primary-border);background:#f2fbf7;cursor:pointer;" onclick="go('order-detail',{orderId:'${activeOrd.id}'})">
+            <div style="min-width:0;">
+              <div class="flex items-center gap-1">
+                <span class="badge b-emerald">${activeOrd.status}</span>
+                <span class="mono muted" style="font-size:10.5px;">${activeOrd.id}</span>
+              </div>
+              <div class="fw-600 mt-1" style="font-size:12px;">Tap for live GPS rider map & ETA</div>
+            </div>
+            <span class="fw-700" style="color:var(--primary);font-size:12px;">Track ›</span>
+          </div>` : ''}
+
+        <!-- Categories Grid -->
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <h3 style="font-size:14.5px;font-weight:800;">Shop by Category</h3>
+            <a href="#" style="font-size:12px;font-weight:700;" onclick="event.preventDefault();go('categories')">See All</a>
+          </div>
+          <div class="cat-grid-4">
+            ${CATEGORIES.map(c => `
+              <div class="cat-tile" style="cursor:pointer;" onclick="go('products',{category:'${c.name}',importedOnly:false})">
+                <div class="cat-ico" style="background:${c.bg};">${c.emoji}</div>
+                <span>${esc(c.short)}</span>
+              </div>`).join('')}
+          </div>
+        </div>
+
+        <!-- Imported Products Quick Strip (Legal Metrology Rule 6(10A)) -->
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <h3 style="font-size:14.5px;font-weight:800;">Imported Gourmet <span class="badge b-purple" style="margin-left:4px;">Origin Filter</span></h3>
+            <a href="#" style="font-size:12px;font-weight:700;" onclick="event.preventDefault();go('products',{category:'All',importedOnly:true})">Filter</a>
+          </div>
+          <div class="prod-grid">
+            ${imported.map(productCardHtml).join('')}
+          </div>
+        </div>
+
+        <!-- Best Sellers -->
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <h3 style="font-size:14.5px;font-weight:800;">Popular Today</h3>
+            <a href="#" style="font-size:12px;font-weight:700;" onclick="event.preventDefault();go('products',{category:'All',importedOnly:false})">View All (${state.products.length})</a>
+          </div>
+          <div class="prod-grid">
+            ${featured.map(productCardHtml).join('')}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  // ---------- SCREEN 5: PRODUCT CATEGORIES ----------
+  function viewCategories() {
+    return `
+      <div class="pad flex-col gap-2">
+        <div class="search-pill mb-1" onclick="go('products')" style="cursor:pointer;">
+          ${IC.search}
+          <span class="muted" style="font-size:13px;">Search across all ${state.products.length} products...</span>
+        </div>
+        ${CATEGORIES.map(c => {
+          const all = state.products.filter(p => p.category === c.name);
+          const avail = all.filter(p => p.inStock).length;
+          return `
+            <div class="m-card flex items-center gap-3" style="cursor:pointer;" onclick="go('products',{category:'${c.name}',importedOnly:false})">
+              <div class="cat-ico" style="width:50px;height:50px;font-size:26px;background:${c.bg};flex-shrink:0;">${c.emoji}</div>
+              <div style="flex:1;">
+                <div class="fw-700" style="font-size:14px;">${esc(c.name)}</div>
+                <div class="muted" style="font-size:11.5px;">${avail} in stock · ${all.length} total items</div>
+              </div>
+              <span class="muted">${IC.chev}</span>
+            </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  // ---------- SCREEN 6: PRODUCT LISTING & SEARCH ----------
+  function viewProducts() {
+    const q = state.filters.search.toLowerCase();
+    const list = state.products.filter(p => {
+      const mQ = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || p.origin.toLowerCase().includes(q);
+      const mC = state.filters.category === 'All' || p.category === state.filters.category;
+      const mI = !state.filters.importedOnly || p.isImported;
+      const mS = !state.filters.inStockOnly || p.inStock;
+      return mQ && mC && mI && mS;
+    });
+
+    return `
+      <div style="background:var(--surface);padding:10px 14px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20;">
+        <div class="search-pill mb-2">
+          ${IC.search}
+          <input id="prod-search-inp" data-fkey="prodSearch" placeholder="Search items or origin (e.g. Spain)..." value="${esc(state.filters.search)}" oninput="state.filters.search=this.value;render()" />
+          ${state.filters.search ? `<button style="border:0;background:transparent;color:var(--muted);font-weight:700;" onclick="state.filters.search='';render()">&times;</button>` : ''}
+        </div>
+        <div class="h-scroll">
+          <button class="chip ${state.filters.category==='All'?'active':''}" onclick="state.filters.category='All';render()">All</button>
+          <button class="chip purple ${state.filters.importedOnly?'active':''}" onclick="state.filters.importedOnly=!state.filters.importedOnly;render()">🌍 Imported Only</button>
+          <button class="chip ${state.filters.inStockOnly?'active':''}" onclick="state.filters.inStockOnly=!state.filters.inStockOnly;render()">In Stock</button>
+          ${CATEGORIES.map(c => `<button class="chip ${state.filters.category===c.name?'active':''}" onclick="state.filters.category='${c.name}';render()">${esc(c.short)}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="pad">
+        <div class="flex justify-between items-center mb-2">
+          <span class="muted" style="font-size:11.5px;font-weight:600;">${list.length} product(s) found</span>
+          ${state.filters.importedOnly ? '<span class="badge b-purple">Rule 6(10A) Origin Filter Active</span>' : ''}
+        </div>
+        ${list.length
+          ? `<div class="prod-grid">${list.map(productCardHtml).join('')}</div>`
+          : `<div class="m-card text-center" style="padding:36px 18px;">
+              <div style="font-size:38px;margin-bottom:8px;">🔍</div>
+              <div class="fw-700">No items matched your search</div>
+              <p class="muted mt-1" style="font-size:12px;">Try clearing your category or imported filter.</p>
+              <button class="btn btn-soft btn-sm mt-3" onclick="state.filters={...state.filters,search:'',category:'All',importedOnly:false,inStockOnly:false};render()">Clear Filters</button>
+            </div>`}
+      </div>`;
+  }
+
+  // ---------- SCREEN 7: PRODUCT DETAILS ----------
+  function viewProductDetail() {
+    const p = prodById(state.selectedProductId) || state.products[0];
+    const pct = discPct(p);
+    const similar = state.products.filter(x => x.id !== p.id && x.category === p.category && x.inStock).slice(0, 2);
+
+    return `
+      <div style="background:${p.tint};height:228px;display:grid;place-items:center;font-size:108px;position:relative;">
+        ${pct > 0 ? `<span class="badge" style="position:absolute;top:14px;left:14px;background:#0f1f17;color:#fff;">${pct}% OFF</span>` : ''}
+        <span class="badge ${p.inStock?'b-emerald':'b-red'}" style="position:absolute;top:14px;right:14px;">${p.inStock?'In Stock':'Out of Stock'}</span>
+        <span>${p.emoji}</span>
+      </div>
+
+      <div class="pad flex-col gap-3">
+        <div class="m-card">
+          <div class="flex items-center gap-1 wrap mb-1">
+            <span class="badge b-slate">${esc(p.category)}</span>
+            ${p.isImported ? `<span class="badge b-purple">Imported · ${esc(p.origin)}</span>` : `<span class="badge b-emerald">Origin: ${esc(p.origin)}</span>`}
+          </div>
+          <h1 style="font-size:19px;font-weight:800;margin-top:6px;line-height:1.25;">${esc(p.name)}</h1>
+          <div class="muted mt-1" style="font-size:12.5px;">Pack Size: <strong>${esc(p.unit)}</strong> · SKU: <span class="mono">${esc(p.sku)}</span></div>
+
+          <div class="flex items-center gap-2 mt-3" style="align-items:baseline;">
+            <span style="font-size:23px;font-weight:800;">${inr(p.price)}</span>
+            ${p.mrp > p.price ? `<span class="muted" style="text-decoration:line-through;font-size:14px;">${inr(p.mrp)}</span>` : ''}
+            <span class="muted" style="font-size:11px;">(Inclusive of all taxes)</span>
+          </div>
+        </div>
+
+        <div class="m-card">
+          <h3 style="font-size:13.5px;font-weight:700;margin-bottom:6px;">Product Details</h3>
+          <p class="muted" style="font-size:12.5px;line-height:1.5;">${esc(p.desc)}</p>
+          <div style="border-top:1px solid var(--border);margin-top:10px;padding-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11.5px;">
+            <div><span class="muted">Country of Origin</span><div class="fw-700">${esc(p.origin)}</div></div>
+            <div><span class="muted">Shelf-Life Check</span><div class="fw-700">Verified at Dispatch</div></div>
+            <div><span class="muted">Substitution Policy</span><div class="fw-700">No Auto-Substitution</div></div>
+            <div><span class="muted">Seller FSSAI</span><div class="mono fw-600">${STORE.fssai}</div></div>
+          </div>
+        </div>
+
+        ${similar.length ? `
+          <div>
+            <h3 style="font-size:13.5px;font-weight:800;margin-bottom:8px;">You May Also Need</h3>
+            <div class="prod-grid">${similar.map(productCardHtml).join('')}</div>
+          </div>` : ''}
+      </div>`;
+  }
+
+  // ---------- SCREEN 8: SHOPPING CART ----------
+  function viewCart() {
+    if (!state.cart.length) {
+      return `
+        <div class="pad text-center" style="margin:auto 0;padding:40px 24px;">
+          <div style="font-size:62px;margin-bottom:10px;">🛒</div>
+          <h2 style="font-size:18px;font-weight:800;">Your cart is empty</h2>
+          <p class="muted mt-1" style="font-size:13px;">Add fresh vegetables, dairy, rice or snacks to get started.</p>
+          <button class="btn btn-primary btn-block mt-3" onclick="go('home',{clearStack:true})">Browse Products</button>
+        </div>`;
+    }
+    const sub = cartSubtotal();
+    const mrpSum = cartMrpTotal();
+    const savings = Math.max(0, mrpSum - sub);
+    const shortAmt = Math.max(0, STORE.minOrderValue - sub);
+    const pct = Math.min(100, Math.round((sub / STORE.minOrderValue) * 100));
+    const grand = sub + STORE.flatDeliveryFee;
+
+    return `
+      <div class="pad flex-col gap-3">
+        <!-- Revalidation Alerts (Price Change / Out of Stock) -->
+        ${state.cartAlerts.map(a => `
+          <div class="notice ${a.kind==='oos'?'notice-red':'notice-amber'}">
+            <div style="flex:1;">
+              <strong>${a.kind==='oos'?'Stock Update':'Price Changed'}:</strong> ${esc(a.msg)}
+              <div class="mt-2">
+                ${a.kind==='oos'
+                  ? `<button class="btn btn-danger btn-sm" onclick="removeOOSFromCart()">Remove Out-of-Stock Item</button>`
+                  : `<button class="btn btn-sm" style="background:#fff;border-color:#d97706;color:#92400e;" onclick="acceptCartPrices()">Accept Updated Price</button>`}
+              </div>
+            </div>
+          </div>`).join('')}
+
+        <!-- Min Order Value Progress -->
+        <div class="m-card" style="background:${shortAmt>0?'#fffbf0':'#f2fbf7'};border-color:${shortAmt>0?'#fde68a':'var(--primary-border)'};">
+          <div class="flex justify-between items-center" style="font-size:12px;font-weight:700;">
+            <span>${shortAmt > 0 ? `Add ${inr(shortAmt)} more to meet min order ₹${STORE.minOrderValue}` : `✓ Minimum order of ₹${STORE.minOrderValue} met`}</span>
+            <span>${pct}%</span>
+          </div>
+          <div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${shortAmt>0?'#f59e0b':'var(--primary)'};"></div></div>
+        </div>
+
+        <!-- Items -->
+        <div class="m-card" style="padding:4px 12px;">
+          ${state.cart.map(c => {
+            const p = prodById(c.productId);
+            if (!p) return '';
+            const priceDrifted = c.snapPrice !== p.price;
+            return `
+              <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);${!p.inStock?'opacity:0.65;':''}">
+                <div style="width:48px;height:48px;border-radius:10px;background:${p.tint};display:grid;place-items:center;font-size:26px;flex-shrink:0;">${p.emoji}</div>
+                <div style="flex:1;min-width:0;">
+                  <div class="fw-700" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.name)}</div>
+                  <div class="muted" style="font-size:11px;">${esc(p.unit)} ${!p.inStock?'· <strong style="color:var(--danger);">Out of Stock</strong>':''}</div>
+                  <div style="font-size:12.5px;font-weight:700;margin-top:2px;">
+                    ${inr(p.price * c.qty)}
+                    ${priceDrifted ? `<span class="badge b-amber" style="font-size:9.5px;">was ${inr(c.snapPrice)}</span>` : ''}
+                  </div>
+                </div>
+                ${p.inStock
+                  ? `<div class="qty-box"><button onclick="updateQty('${p.id}',-1)">−</button><span>${c.qty}</span><button onclick="updateQty('${p.id}',1)">+</button></div>`
+                  : `<button class="btn btn-danger-outline btn-sm" onclick="updateQty('${p.id}',-99)">Remove</button>`}
+              </div>`;
+          }).join('')}
+        </div>
+
+        <!-- Single-Figure Transparent Bill Summary (No Drip Pricing) -->
+        <div class="m-card">
+          <h3 style="font-size:13.5px;font-weight:700;margin-bottom:10px;">Bill Details</h3>
+          <div class="flex justify-between mb-1" style="font-size:12.5px;"><span class="muted">Item Total (MRP ${inr(mrpSum)})</span><span class="fw-600">${inr(sub)}</span></div>
+          ${savings > 0 ? `<div class="flex justify-between mb-1" style="font-size:12.5px;color:var(--primary);"><span>Item Savings</span><span class="fw-700">− ${inr(savings)}</span></div>` : ''}
+          <div class="flex justify-between mb-2" style="font-size:12.5px;"><span class="muted">Flat Delivery Fee</span><span class="fw-600">${inr(STORE.flatDeliveryFee)}</span></div>
+          <div class="flex justify-between" style="border-top:1px dashed var(--border-strong);padding-top:10px;font-size:15px;font-weight:800;">
+            <span>Grand Total</span><span>${inr(grand)}</span>
+          </div>
+          <div class="muted mt-1" style="font-size:10.5px;">All prices inclusive of GST. No hidden handling or surge fees.</div>
+        </div>
+      </div>`;
+  }
+
+  // ---------- SCREEN 9: ADDRESS SELECTION ----------
+  function viewAddresses() {
+    return `
+      <div class="pad flex-col gap-3">
+        <button class="btn btn-soft btn-block" onclick="go('address-form',{editAddrId:null})">+ Add New Delivery Address</button>
+
+        ${state.addresses.map(a => {
+          const serv = isServiceable(a.pin);
+          const sel = a.id === state.selectedAddressId;
+          return `
+            <div class="pick-card ${sel?'selected':''}" onclick="selectAddress('${a.id}')">
+              <div class="radio-dot"></div>
+              <div style="flex:1;min-width:0;">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="fw-700" style="font-size:13.5px;">${esc(a.label)}</span>
+                  <span class="badge ${serv?'b-emerald':'b-red'}">${serv?'Serviceable':'Outside Zone'}</span>
+                </div>
+                <div class="muted mt-1" style="font-size:12px;">${esc(a.line1)}${a.landmark?`, ${esc(a.landmark)}`:''}, ${esc(a.city)} - <strong>${esc(a.pin)}</strong></div>
+                <div class="muted" style="font-size:11.5px;margin-top:3px;">${esc(a.name)} · +91 ${esc(a.phone)}</div>
+                <div class="flex gap-2 mt-2">
+                  <button class="btn btn-sm" onclick="event.stopPropagation();go('address-form',{editAddrId:'${a.id}'})">Edit</button>
+                  ${state.addresses.length > 1 ? `<button class="btn btn-danger-outline btn-sm" onclick="event.stopPropagation();deleteAddress('${a.id}')">Delete</button>` : ''}
+                </div>
+              </div>
+            </div>`;
+        }).join('')}
+
+        <div class="notice notice-blue">
+          <span>Active Chennai delivery PIN codes: <strong>${STORE.serviceablePins.join(', ')}</strong></span>
+        </div>
+      </div>`;
+  }
+  function selectAddress(id) {
+    state.selectedAddressId = id;
+    save();
+    toast('Delivery address updated');
+    render();
+  }
+  function deleteAddress(id) {
+    state.addresses = state.addresses.filter(a => a.id !== id);
+    if (state.selectedAddressId === id && state.addresses.length) state.selectedAddressId = state.addresses[0].id;
+    save(); render(); toast('Address removed', 'warn');
+  }
+
+  // ---------- SCREEN 10: ADD / EDIT ADDRESS ----------
+  function viewAddressForm() {
+    const a = state.editingAddressId
+      ? (state.addresses.find(x => x.id === state.editingAddressId) || {})
+      : { label: 'Home', name: state.user.name, phone: state.user.phone.replace(/\D/g,'').slice(-10), line1: '', landmark: '', city: 'Chennai', pin: '' };
+    return `
+      <form class="pad flex-col gap-3" onsubmit="saveAddress(event)">
+        <div>
+          <label class="f-label">Save As</label>
+          <div class="flex gap-2">
+            ${['Home','Work','Other'].map(l => `<button type="button" class="chip ${a.label===l?'active':''}" onclick="document.getElementById('af-label').value='${l}';this.parentNode.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));this.classList.add('active');">${l}</button>`).join('')}
+          </div>
+          <input type="hidden" id="af-label" value="${esc(a.label||'Home')}" />
+        </div>
+        <div><label class="f-label">Receiver Name *</label><input id="af-name" class="m-input" required value="${esc(a.name||'')}" /></div>
+        <div><label class="f-label">Mobile Number (10 digits) *</label><input id="af-phone" class="m-input" maxlength="10" required value="${esc(a.phone||'')}" /></div>
+        <div><label class="f-label">Flat / House No., Street / Road *</label><textarea id="af-line1" class="m-textarea" rows="2" required placeholder="e.g. 24, 4th Cross Street">${esc(a.line1||'')}</textarea></div>
+        <div><label class="f-label">Landmark (optional)</label><input id="af-land" class="m-input" value="${esc(a.landmark||'')}" placeholder="e.g. Near Metro Station" /></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div><label class="f-label">City *</label><input id="af-city" class="m-input" required value="${esc(a.city||'Chennai')}" /></div>
+          <div><label class="f-label">PIN Code *</label><input id="af-pin" class="m-input" maxlength="6" inputmode="numeric" required value="${esc(a.pin||'')}" oninput="checkPinLive(this.value)" placeholder="600040" /></div>
+        </div>
+        <div id="pin-status" class="muted" style="font-size:11.5px;"></div>
+
+        <!-- One-Time Foreground GPS Pin Picker (Google Play Location Button Policy Compliant) -->
+        <div class="m-card" style="padding:10px;background:var(--surface-soft);">
+          <div class="flex justify-between items-center mb-2">
+            <div>
+              <div class="fw-700" style="font-size:12px;">Pin Exact Doorstep Location (GPS)</div>
+              <div class="muted" style="font-size:10.5px;">One-time foreground use · Zero background tracking</div>
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" onclick="requestCustomerGpsPin()">📍 Use GPS</button>
+          </div>
+          ${state.locPermission && state.locPermission.granted
+            ? `<div class="gps-map-card">
+                <div class="gps-hud-top">
+                  <span class="gps-pill"><span class="gps-live-dot"></span> ${state.locPermission.scope === 'fine' ? 'Precise' : 'Coarse'} Pin · Tap map</span>
+                  <span class="gps-pill mono">${state.mapPickPin.lat.toFixed(4)}, ${state.mapPickPin.lng.toFixed(4)}</span>
+                </div>
+                ${buildChennaiSvgMap({
+                  id: 'cust-addr-pick-map',
+                  compact: true,
+                  showZones: true,
+                  pickPin: { lat: state.mapPickPin.lat, lng: state.mapPickPin.lng, label: 'Drop Pin' },
+                  interactivePick: 'onCustMapPick'
+                })}
+              </div>`
+            : `<div class="notice notice-blue" style="font-size:11.2px;">
+                <span>Tap <strong>Use GPS</strong> to view the Google Play-compliant location disclosure and pick your exact Chennai drop pin on the map.</span>
+              </div>`}
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block mt-1">Save Delivery Address</button>
+      </form>`;
+  }
+  function checkPinLive(val) {
+    const el = document.getElementById('pin-status');
+    if (!el) return;
+    if (val.length === 6) {
+      el.innerHTML = isServiceable(val)
+        ? `<span style="color:var(--primary-dark);font-weight:700;">✓ PIN ${esc(val)} is serviceable!</span>`
+        : `<span style="color:var(--danger);font-weight:700;">✕ PIN ${esc(val)} is currently outside our delivery zone.</span>`;
+    } else el.textContent = '';
+  }
+  function saveAddress(e) {
+    e.preventDefault();
+    const pin = document.getElementById('af-pin').value.trim();
+    if (!/^\d{6}$/.test(pin)) { toast('Enter a valid 6-digit PIN code', 'error'); return; }
+    const obj = {
+      id: state.editingAddressId || ('ADDR-' + Date.now()),
+      label: document.getElementById('af-label').value || 'Home',
+      name: document.getElementById('af-name').value.trim(),
+      phone: document.getElementById('af-phone').value.replace(/\D/g,'').slice(-10),
+      line1: document.getElementById('af-line1').value.trim(),
+      landmark: document.getElementById('af-land').value.trim(),
+      city: document.getElementById('af-city').value.trim(),
+      pin
+    };
+    if (state.editingAddressId) {
+      const idx = state.addresses.findIndex(x => x.id === state.editingAddressId);
+      if (idx >= 0) state.addresses[idx] = obj;
+    } else {
+      state.addresses.push(obj);
+    }
+    state.selectedAddressId = obj.id;
+    state.editingAddressId = null;
+    save();
+    toast(isServiceable(pin) ? 'Address saved' : 'Saved (note: PIN currently outside delivery zone)', isServiceable(pin)?'normal':'warn');
+    goBack();
+  }
+
+  // ---------- SCREEN 11: CHECKOUT SUMMARY ----------
+  function viewCheckout() {
+    const addr = selAddr();
+    const sub = cartSubtotal();
+    const grand = sub + STORE.flatDeliveryFee;
+    const serv = addr && isServiceable(addr.pin);
+    return `
+      <div class="pad flex-col gap-3">
+        <!-- Delivery Address Snapshot -->
+        <div class="m-card">
+          <div class="flex justify-between items-center mb-1">
+            <span class="fw-700" style="font-size:13px;">Delivery Address</span>
+            <button class="btn btn-sm" onclick="go('addresses')">Change</button>
+          </div>
+          ${addr ? `
+            <div class="fw-700" style="font-size:12.5px;">${esc(addr.label)} ${serv ? '<span class="badge b-emerald" style="margin-left:4px;">Serviceable</span>' : '<span class="badge b-red" style="margin-left:4px;">Not Serviceable</span>'}</div>
+            <div class="muted mt-1" style="font-size:12px;">${esc(addr.line1)}, ${esc(addr.city)} - ${esc(addr.pin)}</div>
+            <div class="muted" style="font-size:11px;margin-top:3px;">Address snapshot locks once order is placed.</div>`
+          : `<button class="btn btn-soft btn-sm mt-1" onclick="go('address-form')">Add Address</button>`}
+        </div>
+
+        <!-- Order Items Summary -->
+        <div class="m-card">
+          <div class="flex justify-between items-center mb-2">
+            <span class="fw-700" style="font-size:13px;">Order Summary (${cartCount()} items)</span>
+            <button class="btn btn-sm" onclick="go('cart')">Edit Cart</button>
+          </div>
+          ${state.cart.map(c => {
+            const p = prodById(c.productId);
+            if (!p || !p.inStock) return '';
+            return `<div class="flex justify-between" style="font-size:12px;padding:4px 0;border-bottom:1px solid var(--border);">
+              <span>${p.emoji} ${esc(p.name)} × ${c.qty}</span>
+              <span class="fw-600">${inr(p.price * c.qty)}</span>
+            </div>`;
+          }).join('')}
+          <div class="flex justify-between mt-2" style="font-size:12px;"><span class="muted">Subtotal</span><span>${inr(sub)}</span></div>
+          <div class="flex justify-between mt-1" style="font-size:12px;"><span class="muted">Flat Delivery Fee</span><span>${inr(STORE.flatDeliveryFee)}</span></div>
+          <div class="flex justify-between mt-2 fw-800" style="font-size:15px;border-top:1px solid var(--border);padding-top:8px;"><span>Total Payable</span><span>${inr(grand)}</span></div>
+        </div>
+
+        <!-- Explicit Affirmative Consent (No Pre-ticked Boxes — CCPA / DPDP Ready) -->
+        <div class="m-card" style="background:var(--surface-soft);">
+          <label class="flex gap-2" style="font-size:11.8px;line-height:1.4;cursor:pointer;align-items:flex-start;">
+            <input type="checkbox" id="chk-consent" ${state.consentChecked?'checked':''} onchange="state.consentChecked=this.checked;save();render();" style="margin-top:2px;width:16px;height:16px;accent-color:var(--primary);" />
+            <span>I confirm the items, flat delivery fee (${inr(STORE.flatDeliveryFee)}), no-substitution policy, and agree to the <a href="#" onclick="event.preventDefault();openPolicySheet()">Terms &amp; Privacy Notice</a>.</span>
+          </label>
+        </div>
+
+        <div class="notice notice-blue">
+          <span>Orders can be cancelled until the store finishes <strong>${STORE.cancellationCutoff}</strong>. <strong>Live GPS Tracking RBAC:</strong> You can track your assigned rider's live GPS only during active delivery; rider GPS hides automatically once delivered.</span>
+        </div>
+      </div>`;
+  }
+
+  // ---------- SCREEN 12: PAYMENT (RAZORPAY / COD) ----------
+  function viewPayment() {
+    const grand = cartSubtotal() + STORE.flatDeliveryFee;
+    return `
+      <div class="pad flex-col gap-3">
+        <div class="m-card text-center" style="background:var(--primary-soft);border-color:var(--primary-border);">
+          <div class="muted" style="font-size:11.5px;font-weight:700;text-transform:uppercase;">Amount to Pay</div>
+          <div style="font-size:28px;font-weight:800;color:var(--primary-dark);margin-top:2px;">${inr(grand)}</div>
+          <div class="muted" style="font-size:11px;">Single-figure total · Inclusive of GST &amp; delivery</div>
+        </div>
+
+        <div>
+          <h3 style="font-size:13.5px;font-weight:800;margin-bottom:8px;">Choose Payment Method</h3>
+          <div class="flex-col gap-2">
+            <div class="pick-card ${state.paymentMethod==='Razorpay'?'selected':''}" onclick="state.paymentMethod='Razorpay';save();render()">
+              <div class="radio-dot"></div>
+              <div style="flex:1;">
+                <div class="flex justify-between items-center"><span class="fw-700">Pay Online (Razorpay)</span><span class="badge b-blue">Recommended</span></div>
+                <div class="muted mt-1" style="font-size:11.5px;">UPI (GPay / PhonePe), Debit/Credit Cards, NetBanking</div>
+                <div class="muted" style="font-size:10.5px;margin-top:3px;">Verified server-side with HMAC SHA-256 webhook.</div>
+              </div>
+            </div>
+
+            <div class="pick-card ${state.paymentMethod==='COD'?'selected':''}" onclick="state.paymentMethod='COD';save();render()">
+              <div class="radio-dot"></div>
+              <div style="flex:1;">
+                <div class="fw-700">Cash on Delivery (COD)</div>
+                <div class="muted mt-1" style="font-size:11.5px;">Pay exact cash (${inr(grand)}) to our delivery partner at your doorstep.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${state.paymentMethod==='Razorpay' ? `
+          <div class="m-card" style="border-style:dashed;">
+            <label class="flex items-center justify-between gap-2" style="font-size:12px;cursor:pointer;">
+              <span><strong>QA Test Toggle:</strong> Simulate payment failure</span>
+              <input type="checkbox" ${state.simulatePayFail?'checked':''} onchange="state.simulatePayFail=this.checked;save();" style="accent-color:var(--danger);width:16px;height:16px;" />
+            </label>
+          </div>` : ''}
+      </div>`;
+  }
+
+  function triggerPlaceOrder() {
+    if (!state.cart.length) { toast('Cart is empty', 'error'); return; }
+    if (cartHasOOS()) { toast('Remove out-of-stock items first', 'error'); go('cart'); return; }
+    if (state.paymentMethod === 'Razorpay') {
+      const grand = cartSubtotal() + STORE.flatDeliveryFee;
+      openSheet('Razorpay Checkout (Test Mode)', `
+        <div class="text-center mb-3">
+          <div style="font-size:11px;font-weight:700;color:var(--info);text-transform:uppercase;">FreshKart Supermarket · Test Mode</div>
+          <div style="font-size:26px;font-weight:800;margin-top:4px;">${inr(grand)}</div>
+        </div>
+        <div class="m-card mb-3" style="font-size:12px;">
+          <div class="fw-700 mb-1">Simulated Payment Option</div>
+          <div class="muted">UPI: lakshmi@okaxis · Zero card data stored on app servers</div>
+        </div>
+        ${state.simulatePayFail ? `
+          <div class="notice notice-red mb-3"><span>Failure simulation is ON — tapping Confirm will trigger a retryable bank timeout state.</span></div>
+          <button class="btn btn-danger btn-block" onclick="closeSheet();toast('Payment failed (bank timeout). Please retry or switch to COD.','error')">Simulate Failed Payment</button>`
+        : `<button class="btn btn-primary btn-block" onclick="finalizeOrder('Razorpay')">Confirm &amp; Pay ${inr(grand)}</button>`}
+        <button class="btn btn-block mt-2" onclick="closeSheet()">Cancel</button>
+      `);
+    } else {
+      window.finalizeOrder('COD');
+    }
+  }
+
+  function finalizeOrder(method) {
+    closeSheet();
+    const addr = selAddr();
+    const num = 1049 + state.orders.length;
+    const ordId = `ORD-2026-${num}`;
+    const items = state.cart.map(c => {
+      const p = prodById(c.productId);
+      return { name: p.name, unit: p.unit, qty: c.qty, price: p.price, emoji: p.emoji };
+    });
+    const newOrder = {
+      id: ordId,
+      date: 'Just now · Dec 23, 2026',
+      status: 'Confirmed',
+      paymentMethod: method,
+      paymentStatus: method === 'Razorpay' ? 'Captured' : 'Cash Pending',
+      rzpId: method === 'Razorpay' ? ('pay_Test' + Math.random().toString(36).slice(2, 9)) : '—',
+      deliveryFee: STORE.flatDeliveryFee,
+      partnerName: null, partnerPhone: null, cancelReason: '',
+      pin: addr.pin || '600040', addressSnapshot: `${addr.label} — ${addr.line1}, ${addr.city} - ${addr.pin}`,
+      items,
+      timeline: method === 'Razorpay'
+        ? [{ status: 'Payment Pending', time: 'Just now', note: 'Razorpay order created' }, { status: 'Confirmed', time: 'Just now', note: 'Payment verified via HMAC signature' }]
+        : [{ status: 'Confirmed', time: 'Just now', note: 'Cash on Delivery order confirmed' }]
+    };
+    state.orders.unshift(newOrder);
+    state.notifications.unshift({
+      id: 'NT-' + Date.now(), title: 'Order Placed!',
+      body: `${ordId} (${inr(orderTotal(newOrder))}) confirmed via ${method}.`,
+      time: 'Just now', read: false, orderId: ordId
+    });
+    state.cart = [];
+    state.cartAlerts = [];
+    state.consentChecked = false;
+    state.selectedOrderId = ordId;
+    state.lastPlacedOrderId = ordId;
+    save();
+    go('confirmation', { clearStack: true });
+    toast('Order placed successfully!');
+  }
+
+  // ---------- SCREEN 13: ORDER CONFIRMATION ----------
+  function viewConfirmation() {
+    const o = state.orders.find(x => x.id === state.lastPlacedOrderId) || state.orders[0];
+    return `
+      <div class="pad-lg text-center" style="margin:auto 0;">
+        <div class="success-ring">✓</div>
+        <h1 style="font-size:22px;font-weight:800;">Order Confirmed!</h1>
+        <p class="muted mt-1" style="font-size:13px;">FreshKart Supermarket has received your order.</p>
+
+        <div class="m-card mt-3 text-left" style="text-align:left;">
+          <div class="flex justify-between mb-2" style="font-size:12.5px;"><span class="muted">Order ID</span><span class="mono fw-700">${o.id}</span></div>
+          <div class="flex justify-between mb-2" style="font-size:12.5px;"><span class="muted">Total Amount</span><span class="fw-800">${inr(orderTotal(o))}</span></div>
+          <div class="flex justify-between mb-2" style="font-size:12.5px;"><span class="muted">Payment</span><span class="badge ${o.paymentMethod==='Razorpay'?'b-blue':'b-amber'}">${o.paymentMethod} · ${o.paymentStatus}</span></div>
+          <div class="flex justify-between" style="font-size:12.5px;"><span class="muted">Deliver To</span><span class="fw-600 text-right" style="max-width:65%;font-size:11.5px;">${esc(o.addressSnapshot)}</span></div>
+        </div>
+
+        <button class="btn btn-primary btn-block mt-3" onclick="go('order-detail',{orderId:'${o.id}',clearStack:true})">Track Order Status</button>
+        <button class="btn btn-block mt-2" onclick="go('home',{clearStack:true})">Continue Shopping</button>
+      </div>`;
+  }
+
+  // ---------- SCREEN 14: ORDER DETAILS & STATUS TIMELINE ----------
+  function viewOrderDetail() {
+    const o = state.orders.find(x => x.id === state.selectedOrderId) || state.orders[0];
+    if (!o) return '<div class="pad">No orders found.</div>';
+    const isCancelled = o.status === 'Cancelled';
+    const curIdx = ORDER_FLOW.indexOf(o.status);
+    const canCancel = ['Payment Pending','Confirmed','Packing'].includes(o.status);
+
+    return `
+      <div class="pad flex-col gap-3">
+        <div class="m-card">
+          <div class="flex justify-between items-center">
+            <span class="mono fw-700" style="font-size:13px;">${o.id}</span>
+            <span class="badge ${STATUS_BADGE[o.status]}">${o.status}</span>
+          </div>
+          <div class="muted mt-1" style="font-size:11.5px;">${esc(o.date)} · ${o.items.length} item(s) · <strong>${inr(orderTotal(o))}</strong></div>
+        </div>
+
+        <!-- Customer RBAC-Gated Live GPS Tracking Map -->
+        ${renderCustomerOrderGpsCard(o)}
+
+        <!-- Status Timeline -->
+        <div class="m-card">
+          <div class="flex justify-between items-center mb-2">
+            <h3 style="font-size:13.5px;font-weight:700;">Order Status Timeline</h3>
+            <span class="badge b-emerald" style="font-size:9.5px;">GPS Synced</span>
+          </div>
+          ${isCancelled ? `
+            <div class="notice notice-red">
+              <div><strong>Cancelled:</strong> ${esc(o.cancelReason || 'Order cancelled.')} ${o.paymentMethod==='Razorpay'?'<div class="mt-1">Full refund is initiated back to your original payment method.</div>':''}</div>
+            </div>`
+          : `<div class="v-timeline">
+              ${ORDER_FLOW.map((st, idx) => {
+                const match = o.timeline.find(t => t.status === st);
+                const cls = idx < curIdx ? 'done' : (idx === curIdx ? 'current' : '');
+                return `
+                  <div class="vt-item ${cls}">
+                    <div class="vt-dot">${idx < curIdx ? '✓' : idx + 1}</div>
+                    <div style="flex:1;">
+                      <div class="flex justify-between items-center">
+                        <span class="fw-700" style="font-size:12.5px;${idx>curIdx?'color:var(--muted);':''}">${st}</span>
+                        <span class="mono muted" style="font-size:10.5px;">${match ? esc(match.time) : ''}</span>
+                      </div>
+                      <div class="muted" style="font-size:11px;">${match ? esc(match.note) : 'Pending'}</div>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>`}
+        </div>
+
+        ${o.partnerName && !isCancelled ? `
+          <div class="m-card flex items-center justify-between gap-2">
+            <div>
+              <div class="muted" style="font-size:10.5px;font-weight:700;text-transform:uppercase;">Delivery Partner</div>
+              <div class="fw-700" style="font-size:13.5px;">${esc(o.partnerName)}</div>
+              <div class="muted" style="font-size:11.5px;">${esc(o.partnerPhone)}</div>
+            </div>
+            <button class="btn btn-soft btn-sm" onclick="toast('Calling ${esc(o.partnerPhone)} (demo)')">Call</button>
+          </div>` : ''}
+
+        <!-- Items & Bill Snapshot -->
+        <div class="m-card">
+          <h3 style="font-size:13.5px;font-weight:700;margin-bottom:8px;">Items (Frozen Checkout Price)</h3>
+          ${o.items.map(it => `
+            <div class="flex justify-between items-center" style="font-size:12px;padding:5px 0;border-bottom:1px solid var(--border);">
+              <span>${it.emoji} ${esc(it.name)} × ${it.qty}</span>
+              <span class="fw-600">${inr(it.price * it.qty)}</span>
+            </div>`).join('')}
+          <div class="flex justify-between mt-2" style="font-size:12px;"><span class="muted">Subtotal</span><span>${inr(orderSubtotal(o))}</span></div>
+          <div class="flex justify-between mt-1" style="font-size:12px;"><span class="muted">Flat Delivery Fee</span><span>${inr(o.deliveryFee)}</span></div>
+          <div class="flex justify-between mt-2 fw-800" style="font-size:14.5px;"><span>Total Paid (${o.paymentMethod})</span><span>${inr(orderTotal(o))}</span></div>
+          <div class="muted mt-2" style="font-size:11px;border-top:1px dashed var(--border-strong);padding-top:8px;">
+            <strong>Address Snapshot:</strong> ${esc(o.addressSnapshot)}
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button class="btn btn-soft" style="flex:1;" onclick="openReceiptSheet('${o.id}')">Digital Receipt (FSSAI)</button>
+          ${canCancel ? `<button class="btn btn-danger-outline" style="flex:1;" onclick="openCancelSheet('${o.id}')">Cancel Order</button>` : `<button class="btn" style="flex:1;" onclick="reorder('${o.id}')">Reorder Items</button>`}
+        </div>
+      </div>`;
+  }
+  function openCancelSheet(oid) {
+    openSheet(`Cancel ${oid}?`, `
+      <p class="muted mb-2" style="font-size:12.5px;">Cancellation is permitted up to the <strong>${STORE.cancellationCutoff}</strong> stage.</p>
+      <label class="f-label">Reason</label>
+      <select id="can-rsn" class="m-select mb-3">
+        <option>Ordered by mistake</option>
+        <option>Need to change delivery address</option>
+        <option>Want to add more items</option>
+      </select>
+      <button class="btn btn-danger btn-block" onclick="confirmCancelOrder('${oid}')">Confirm Cancellation</button>
+    `);
+  }
+  function confirmCancelOrder(oid) {
+    const o = state.orders.find(x => x.id === oid);
+    if (!o) return;
+    o.status = 'Cancelled';
+    o.cancelReason = document.getElementById('can-rsn').value;
+    if (o.paymentMethod === 'Razorpay') o.paymentStatus = 'Refund Pending';
+    o.timeline.push({ status: 'Cancelled', time: 'Just now', note: o.cancelReason });
+    save(); closeSheet(); render(); toast('Order cancelled', 'warn');
+  }
+  function openReceiptSheet(oid) {
+    const o = state.orders.find(x => x.id === oid);
+    openSheet('Digital Invoice & FSSAI', `
+      <div class="m-card" style="font-size:12px;">
+        <div class="fw-800" style="font-size:14.5px;">${STORE.name}</div>
+        <div class="muted" style="font-size:11px;">${STORE.address}</div>
+        <div style="font-size:11px;margin-top:4px;"><strong>FSSAI License No.:</strong> <span class="mono">${STORE.fssai}</span></div>
+        <div style="border-top:1px solid var(--border);margin:10px 0;padding-top:8px;">
+          <div class="flex justify-between"><span>Order ID</span><span class="mono fw-700">${o.id}</span></div>
+          <div class="flex justify-between mt-1"><span>Payment</span><span>${o.paymentMethod} (${o.paymentStatus})</span></div>
+        </div>
+        ${o.items.map(it=>`<div class="flex justify-between" style="padding:3px 0;"><span>${esc(it.name)} × ${it.qty}</span><span>${inr(it.price*it.qty)}</span></div>`).join('')}
+        <div class="flex justify-between mt-2 fw-800" style="border-top:1px solid var(--border);padding-top:8px;font-size:14px;"><span>Total (incl. ₹${o.deliveryFee} delivery)</span><span>${inr(orderTotal(o))}</span></div>
+        <div class="muted mt-3" style="font-size:10.5px;border-top:1px dashed var(--border-strong);padding-top:8px;">
+          Food safety concern? Report on the <strong>FSSAI Food Safety Connect App</strong>. Grievance Officer: ${STORE.grievanceOfficer} (${STORE.grievanceEmail}).
+        </div>
+      </div>`);
+  }
+  function reorder(oid) {
+    const o = state.orders.find(x => x.id === oid);
+    if (!o) return;
+    let added = 0;
+    o.items.forEach(it => {
+      const p = state.products.find(x => x.name === it.name && x.inStock);
+      if (p) {
+        const ex = state.cart.find(c => c.productId === p.id);
+        if (ex) ex.qty += it.qty;
+        else state.cart.push({ productId: p.id, qty: it.qty, snapPrice: p.price });
+        added++;
+      }
+    });
+    save();
+    toast(`Added ${added} available item(s) to cart`);
+    go('cart');
+  }
+
+  // ---------- SCREEN 15: ORDER HISTORY ----------
+  function viewOrders() {
+    const tab = state.filters.orderTab;
+    const list = state.orders.filter(o => {
+      if (tab === 'Active') return ['Payment Pending','Confirmed','Packing','Assigned','Out for Delivery'].includes(o.status);
+      if (tab === 'Delivered') return o.status === 'Delivered';
+      if (tab === 'Cancelled') return o.status === 'Cancelled';
+      return true;
+    });
+
+    return `
+      <div class="pad flex-col gap-3">
+        <div class="h-scroll">
+          ${['Active','Delivered','Cancelled','All'].map(t => `<button class="chip ${tab===t?'active':''}" onclick="state.filters.orderTab='${t}';render()">${t}</button>`).join('')}
+        </div>
+
+        ${list.length ? list.map(o => `
+          <div class="m-card" style="cursor:pointer;" onclick="go('order-detail',{orderId:'${o.id}'})">
+            <div class="flex justify-between items-center mb-1">
+              <span class="mono fw-700">${o.id}</span>
+              <span class="badge ${STATUS_BADGE[o.status]}">${o.status}</span>
+            </div>
+            <div class="muted" style="font-size:11.5px;">${esc(o.date)} · ${o.paymentMethod}</div>
+            <div style="font-size:13px;margin:8px 0;padding:8px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+              <span>${o.items.map(i=>i.emoji).slice(0,4).join(' ')} <span class="muted" style="font-size:11.5px;">(${o.items.length} items)</span></span>
+              <strong>${inr(orderTotal(o))}</strong>
+            </div>
+            <div class="flex justify-between items-center">
+              <span style="font-size:11.5px;color:var(--primary);font-weight:700;">View Timeline ›</span>
+              <button class="btn btn-sm" onclick="event.stopPropagation();reorder('${o.id}')">Reorder</button>
+            </div>
+          </div>`).join('')
+        : `<div class="m-card text-center" style="padding:36px 18px;"><div style="font-size:38px;">📦</div><div class="fw-700 mt-1">No ${tab.toLowerCase()} orders</div></div>`}
+      </div>`;
+  }
+
+  // ---------- SCREEN 16: CUSTOMER PROFILE ----------
+  function viewProfile() {
+    return `
+      <div class="pad flex-col gap-3">
+        <div class="m-card flex items-center gap-3">
+          <div style="width:52px;height:52px;border-radius:16px;background:var(--primary-soft);color:var(--primary-dark);font-weight:800;font-size:19px;display:grid;place-items:center;flex-shrink:0;">${esc(state.user.name.slice(0,2).toUpperCase())}</div>
+          <div style="flex:1;min-width:0;">
+            <div class="fw-800" style="font-size:15.5px;">${esc(state.user.name)}</div>
+            <div class="muted" style="font-size:12px;">${esc(state.user.phone)}</div>
+            <div class="muted" style="font-size:11.5px;">${esc(state.user.email)}</div>
+          </div>
+          <button class="btn btn-sm" onclick="openEditProfileSheet()">Edit</button>
+        </div>
+
+        ${state.user.deletionPending ? `<div class="notice notice-amber"><span><strong>Account Deletion Requested:</strong> Your erasure request is logged. Historical tax invoices remain retained per Indian statutory requirement.</span></div>` : ''}
+
+        <div class="m-card" style="padding:0;overflow:hidden;">
+          <button class="menu-row" onclick="go('orders')">
+            <div class="menu-ico" style="background:var(--info-soft);">📦</div>
+            <div style="flex:1;"><div class="fw-700">My Orders</div><div class="muted" style="font-size:11px;">${state.orders.length} total order(s)</div></div>
+            <span class="muted">${IC.chev}</span>
+          </button>
+          <button class="menu-row" onclick="go('addresses')">
+            <div class="menu-ico" style="background:var(--primary-soft);">📍</div>
+            <div style="flex:1;"><div class="fw-700">Saved Addresses</div><div class="muted" style="font-size:11px;">${state.addresses.length} address(es) saved</div></div>
+            <span class="muted">${IC.chev}</span>
+          </button>
+          <button class="menu-row" onclick="go('notifications')">
+            <div class="menu-ico" style="background:var(--accent-soft);">🔔</div>
+            <div style="flex:1;"><div class="fw-700">Notifications</div><div class="muted" style="font-size:11px;">${unreadNotifs()} unread alert(s)</div></div>
+            <span class="muted">${IC.chev}</span>
+          </button>
+          <button class="menu-row" onclick="openCustomerGpsRbacSheet()">
+            <div class="menu-ico" style="background:var(--primary-soft);">🛰️</div>
+            <div style="flex:1;"><div class="fw-700">GPS &amp; Location RBAC Privacy</div><div class="muted" style="font-size:11px;">Permission: ${state.locPermission && state.locPermission.granted ? (state.locPermission.scope==='fine'?'Precise (One-Time)':'Coarse (One-Time)') : 'Not Granted'} · Own active order only</div></div>
+            <span class="muted">${IC.chev}</span>
+          </button>
+          <button class="menu-row" onclick="openPolicySheet()">
+            <div class="menu-ico" style="background:var(--purple-soft);">🛡️</div>
+            <div style="flex:1;"><div class="fw-700">Policies, FSSAI &amp; Grievance</div><div class="muted" style="font-size:11px;">Privacy, Refund &amp; Grievance Officer</div></div>
+            <span class="muted">${IC.chev}</span>
+          </button>
+          <button class="menu-row" onclick="openDeleteAccountSheet()">
+            <div class="menu-ico" style="background:var(--danger-soft);">🗑️</div>
+            <div style="flex:1;"><div class="fw-700" style="color:var(--danger);">Delete My Account</div><div class="muted" style="font-size:11px;">Google Play / Apple mandatory flow</div></div>
+            <span class="muted">${IC.chev}</span>
+          </button>
+        </div>
+
+        <button class="btn btn-danger-outline btn-block" onclick="state.loggedIn=false;save();go('login',{clearStack:true});toast('Signed out')">Sign Out</button>
+      </div>`;
+  }
+  function openEditProfileSheet() {
+    openSheet('Edit Profile', `
+      <label class="f-label">Full Name</label>
+      <input id="ep-name" class="m-input mb-2" value="${esc(state.user.name)}" />
+      <label class="f-label">Email Address</label>
+      <input id="ep-mail" class="m-input mb-3" type="email" value="${esc(state.user.email)}" />
+      <button class="btn btn-primary btn-block" onclick="state.user.name=document.getElementById('ep-name').value.trim()||state.user.name;state.user.email=document.getElementById('ep-mail').value.trim();save();closeSheet();render();toast('Profile updated')">Save Changes</button>
+    `);
+  }
+  function openPolicySheet() {
+    openSheet('Store Policies & Grievance', `
+      <div class="flex-col gap-2" style="font-size:12px;">
+        <div class="m-card"><strong>Store Entity:</strong> ${STORE.name}<br/>${STORE.address}<br/><strong>FSSAI No.:</strong> <span class="mono">${STORE.fssai}</span></div>
+        <div class="m-card"><strong>Grievance Officer (E-Commerce Rules, 2020):</strong><br/>${STORE.grievanceOfficer}<br/>${STORE.grievanceEmail} · ${STORE.grievancePhone}<br/><span class="muted">48-hour acknowledgment · 1-month resolution</span></div>
+        <div class="m-card"><strong>Cancellation &amp; Refund:</strong> Allowed up to <strong>${STORE.cancellationCutoff}</strong>. Online Razorpay refunds return to original source method.</div>
+      </div>`);
+  }
+  function openDeleteAccountSheet() {
+    openSheet('Delete Account Request', `
+      <div class="notice notice-red mb-3">
+        <span>This permanently deletes your profile, login session, and saved delivery addresses (compliant with App Store / Play Store rules). Completed invoice records are retained as required by Indian tax law.</span>
+      </div>
+      <button class="btn btn-danger btn-block" onclick="state.user.deletionPending=true;save();closeSheet();render();toast('Account deletion request submitted','warn')">Request Permanent Deletion</button>
+      <button class="btn btn-block mt-2" onclick="closeSheet()">Keep My Account</button>
+    `);
+  }
+
+  // ---------- SCREEN 17: NOTIFICATIONS ----------
+  function viewNotifications() {
+    return `
+      <div class="pad flex-col gap-2">
+        <div class="flex justify-between items-center mb-1">
+          <span class="muted" style="font-size:11.5px;">Push notifications (FCM log)</span>
+          <button class="btn btn-sm" onclick="state.notifications.forEach(n=>n.read=true);save();render();toast('Marked all read')">Mark all read</button>
+        </div>
+        ${state.notifications.map(n => `
+          <div class="m-card" style="cursor:pointer;${!n.read?'background:#f2fbf7;border-color:var(--primary-border);':''}" onclick="nMarkGo('${n.id}','${n.orderId||''}')">
+            <div class="flex justify-between items-center mb-1">
+              <span class="fw-700" style="font-size:13px;">${!n.read?'<span style="color:var(--primary);">●</span> ':''}${esc(n.title)}</span>
+              <span class="muted" style="font-size:10.5px;">${esc(n.time)}</span>
+            </div>
+            <div class="muted" style="font-size:12px;">${esc(n.body)}</div>
+          </div>`).join('')}
+      </div>`;
+  }
+  function nMarkGo(nid, oid) {
+    const n = state.notifications.find(x => x.id === nid);
+    if (n) n.read = true;
+    save();
+    if (oid) go('order-detail', { orderId: oid });
+    else render();
+  }
+
+  // ---------- DESKTOP EDGE-CASE SIMULATORS ----------
+  function simulateCartDrift() {
+    const p1 = prodById('PRD-001');
+    const p8 = prodById('PRD-008');
+    if (p1) p1.price = p1.price === 54 ? 62 : 54;
+    if (p8) p8.inStock = !p8.inStock;
+    if (!state.cart.length) {
+      state.cart = [{ productId: 'PRD-001', qty: 2, snapPrice: 54 }, { productId: 'PRD-008', qty: 1, snapPrice: 185 }];
+    }
+    state.cartAlerts = [];
+    state.cart.forEach(c => {
+      const p = prodById(c.productId);
+      if (p && !p.inStock) state.cartAlerts.push({ kind: 'oos', msg: `${p.name} just went Out of Stock at the store.` });
+      else if (p && p.price !== c.snapPrice) state.cartAlerts.push({ kind: 'price', msg: `${p.name} price changed from ${inr(c.snapPrice)} to ${inr(p.price)}.` });
+    });
+    save();
+    go('cart');
+    toast('Simulated mid-checkout price/stock change!', 'warn');
+  }
+
+  function advanceActiveOrder() {
+    const o = state.orders.find(x => ORDER_FLOW.includes(x.status) && x.status !== 'Delivered');
+    if (!o) { toast('No active order left to advance', 'warn'); return; }
+    const idx = ORDER_FLOW.indexOf(o.status);
+    const next = ORDER_FLOW[idx + 1];
+    o.status = next;
+    if (next === 'Assigned' && !o.partnerName) { o.partnerName = 'Arjun Murugan'; o.partnerPhone = '+91 98402 11045'; state.gpsProgress[o.id] = 0.12; }
+    if (next === 'Out for Delivery') { state.gpsProgress[o.id] = Math.max(state.gpsProgress[o.id] || 0.25, 0.32); }
+    if (next === 'Delivered') { state.gpsProgress[o.id] = 1.0; }
+    if (next === 'Delivered' && o.paymentMethod === 'COD') o.paymentStatus = 'Cash Collected';
+    o.timeline.push({ status: next, time: 'Just now', note: `Status updated to ${next}` });
+    state.notifications.unshift({ id: 'NT-' + Date.now(), title: `Order ${next}`, body: `${o.id} is now ${next}.`, time: 'Just now', read: false, orderId: o.id });
+    save();
+    go('order-detail', { orderId: o.id });
+    toast(`${o.id} → ${next}`);
+  }
+
+  function toggleFrameless() {
+    document.body.classList.toggle('frameless');
+    document.getElementById('frame-toggle-lbl').textContent =
+      document.body.classList.contains('frameless') ? 'Show Phone Frame' : 'Full-Height View (No Bezel)';
+  }
+
+  function resetDemo() {
+    localStorage.removeItem(STORAGE_KEY);
+    state = createSeedState();
+    window.state = state;
+    historyStack = [];
+    screen = 'home';
+    save(); render();
+    toast('Reset FreshKart Customer demo data');
+  }
+
+  // ---------- HEADER, STICKY BAR, BOTTOM NAV & RENDER ----------
+  const HEADER_TITLES = {
+    login: { title: 'Sign In', back: true },
+    otp: { title: 'OTP Verification', back: true },
+    categories: { title: 'Categories', back: false },
+    products: { title: 'Browse Products', back: true },
+    'product-detail': { title: 'Product Details', back: true },
+    cart: { title: 'My Cart', back: true },
+    addresses: { title: 'Select Address', back: true },
+    'address-form': { title: 'Delivery Address', back: true },
+    checkout: { title: 'Checkout Summary', back: true },
+    payment: { title: 'Payment', back: true },
+    'order-detail': { title: 'Order Details', back: true },
+    orders: { title: 'My Orders', back: false },
+    profile: { title: 'My Profile', back: false },
+    notifications: { title: 'Notifications', back: true }
+  };
+
+  const BNAV_SCREENS = ['home', 'categories', 'orders', 'profile'];
+  const VIEW_MAP = {
+    splash: viewSplash, login: viewLogin, otp: viewOtp,
+    home: viewHome, categories: viewCategories, products: viewProducts,
+    'product-detail': viewProductDetail, cart: viewCart,
+    addresses: viewAddresses, 'address-form': viewAddressForm,
+    checkout: viewCheckout, payment: viewPayment, confirmation: viewConfirmation,
+    'order-detail': viewOrderDetail, orders: viewOrders,
+    profile: viewProfile, notifications: viewNotifications
+  };
+
+  function renderStickyCta() {
+    const bar = document.getElementById('sticky-cta');
+    if (screen === 'product-detail') {
+      const p = prodById(state.selectedProductId) || state.products[0];
+      const q = cartQty(p.id);
+      bar.classList.remove('hidden');
+      bar.innerHTML = `
+        <div>
+          <div class="muted" style="font-size:10.5px;">${esc(p.unit)}</div>
+          <div style="font-size:17px;font-weight:800;">${inr(p.price)}</div>
+        </div>
+        ${!p.inStock ? `<button class="btn" disabled style="min-width:160px;">Out of Stock</button>`
+        : (q > 0
+          ? `<div class="flex items-center gap-2">
+              <div class="qty-box" style="height:38px;"><button style="width:34px;" onclick="updateQty('${p.id}',-1)">−</button><span style="min-width:26px;">${q}</span><button style="width:34px;" onclick="updateQty('${p.id}',1)">+</button></div>
+              <button class="btn btn-primary" onclick="go('cart')">View Cart</button>
+            </div>`
+          : `<button class="btn btn-primary" style="min-width:165px;padding:11px;" onclick="addToCart('${p.id}')">Add to Cart</button>`)}`;
+      return;
+    }
+    if (screen === 'cart' && state.cart.length) {
+      const sub = cartSubtotal();
+      const blocked = cartHasOOS() || sub < STORE.minOrderValue || state.cartAlerts.some(a => a.kind === 'price');
+      bar.classList.remove('hidden');
+      bar.innerHTML = `
+        <div>
+          <div class="muted" style="font-size:10.5px;">${cartCount()} item(s) · incl. ₹${STORE.flatDeliveryFee}</div>
+          <div style="font-size:17px;font-weight:800;">${inr(sub + STORE.flatDeliveryFee)}</div>
+        </div>
+        <button class="btn btn-primary" style="min-width:165px;padding:11px;" ${blocked?'disabled':''} onclick="go('checkout')">Checkout →</button>`;
+      return;
+    }
+    if (screen === 'checkout') {
+      const grand = cartSubtotal() + STORE.flatDeliveryFee;
+      const addr = selAddr();
+      const ok = addr && isServiceable(addr.pin) && state.consentChecked && !cartHasOOS();
+      bar.classList.remove('hidden');
+      bar.innerHTML = `
+        <div>
+          <div class="muted" style="font-size:10.5px;">Grand Total</div>
+          <div style="font-size:17px;font-weight:800;">${inr(grand)}</div>
+        </div>
+        <button class="btn btn-primary" style="min-width:170px;padding:11px;" ${ok?'':'disabled'} onclick="go('payment')">Select Payment →</button>`;
+      return;
+    }
+    if (screen === 'payment') {
+      const grand = cartSubtotal() + STORE.flatDeliveryFee;
+      bar.classList.remove('hidden');
+      bar.innerHTML = `
+        <button class="btn btn-primary btn-block" onclick="triggerPlaceOrder()">
+          ${state.paymentMethod==='Razorpay' ? `Pay ${inr(grand)} via Razorpay` : `Place COD Order (${inr(grand)})`}
+        </button>`;
+      return;
+    }
+    bar.classList.add('hidden');
+  }
+
+  function renderDeskList() {
+    document.getElementById('desk-screen-list').innerHTML = SCREENS.map(s => `
+      <button class="jump-btn ${screen===s.id?'active':''}" onclick="go('${s.id}')">
+        <span class="jump-num">${s.num}</span>
+        <span>${s.title}</span>
+      </button>`).join('');
+  }
+
+  function render() {
+    const activeEl = document.activeElement;
+    const fkey = activeEl && activeEl.dataset ? activeEl.dataset.fkey : null;
+    const s1 = fkey ? activeEl.selectionStart : null;
+    const s2 = fkey ? activeEl.selectionEnd : null;
+
+    const isDark = screen === 'splash';
+    document.getElementById('status-bar').className = 'status-bar' + (isDark ? ' dark' : '');
+    document.getElementById('home-indicator').className = 'home-indicator' + (isDark ? ' dark' : '');
+
+    // Header
+    const hdr = document.getElementById('app-header');
+    const hCfg = HEADER_TITLES[screen];
+    if (hCfg) {
+      hdr.classList.remove('hidden');
+      hdr.innerHTML = `
+        ${hCfg.back ? `<button class="app-back" onclick="goBack()" aria-label="Back">${IC.back}</button>` : ''}
+        <div class="header-title">${hCfg.title}</div>
+        ${['products','product-detail','categories'].includes(screen) ? `
+          <button class="header-action" onclick="go('cart')" aria-label="Cart">
+            ${IC.cart}
+            ${cartCount()>0?`<span class="cart-badge" style="left:auto;right:-3px;top:-3px;">${cartCount()}</span>`:''}
+          </button>` : ''}`;
+    } else {
+      hdr.classList.add('hidden');
+    }
+
+    // Viewport
+    const vp = document.getElementById('app-viewport');
+    vp.innerHTML = (VIEW_MAP[screen] || viewHome)();
+
+    // Sticky CTA & Bottom Nav
+    renderStickyCta();
+    const bnav = document.getElementById('bottom-nav');
+    if (BNAV_SCREENS.includes(screen)) {
+      bnav.classList.remove('hidden');
+      const cnt = cartCount();
+      bnav.innerHTML = `
+        <button class="bnav-btn ${screen==='home'?'active':''}" onclick="go('home',{clearStack:true})">${IC.home}<span>Home</span></button>
+        <button class="bnav-btn ${screen==='categories'?'active':''}" onclick="go('categories',{clearStack:true})">${IC.grid}<span>Categories</span></button>
+        <button class="bnav-btn" onclick="go('cart')">${IC.cart}${cnt>0?`<span class="cart-badge">${cnt}</span>`:''}<span>Cart</span></button>
+        <button class="bnav-btn ${screen==='orders'?'active':''}" onclick="go('orders',{clearStack:true})">${IC.bag}<span>Orders</span></button>
+        <button class="bnav-btn ${screen==='profile'?'active':''}" onclick="go('profile',{clearStack:true})">${IC.user}<span>Profile</span></button>`;
+    } else {
+      bnav.classList.add('hidden');
+    }
+
+    renderDeskList();
+
+    // Restore live search cursor
+    if (fkey) {
+      const nx = vp.querySelector(`[data-fkey="${fkey}"]`);
+      if (nx) { nx.focus(); try { nx.setSelectionRange(s1, s2); } catch (e) {} }
+    }
+  }
+
+  // Expose live clock in phone status bar
+  function tickClock() {
+    const d = new Date();
+    const hh = d.getHours() % 12 || 12;
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const el = document.getElementById('sb-time');
+    if (el) el.textContent = `${hh}:${mm}`;
+  }
+  tickClock();
+  setInterval(tickClock, 30000);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeSheet();
+  });
+
+
+  // ================================================================
+  // SHARED CHENNAI GPS ENGINE & 4-ROLE RBAC (OFFLINE VECTOR MAP)
+  // ================================================================
+  const GPS_GEO = { minLat: 13.012, maxLat: 13.138, minLng: 80.180, maxLng: 80.285, w: 680, h: 460 };
+  const GPS_STORE_HUB = { lat: 13.0850, lng: 80.2101, name: 'FreshKart Hub', area: 'Anna Nagar 2nd Ave, 600040' };
+  const GPS_BUS_KEY = 'freshkart_gps_bus_v1';
+
+  const DEFAULT_GPS_ZONES = [
+    { pin: '600040', label: 'Anna Nagar W', lat: 13.0890, lng: 80.2008, radiusKm: 1.6, active: true, color: '#059669' },
+    { pin: '600099', label: 'Kolathur', lat: 13.1225, lng: 80.2121, radiusKm: 1.9, active: true, color: '#2563eb' },
+    { pin: '600010', label: 'Kilpauk', lat: 13.0825, lng: 80.2420, radiusKm: 1.5, active: true, color: '#7c3aed' },
+    { pin: '600018', label: 'Alwarpet', lat: 13.0335, lng: 80.2508, radiusKm: 1.5, active: true, color: '#0d9488' },
+    { pin: '600028', label: 'Mandaveli', lat: 13.0255, lng: 80.2640, radiusKm: 1.6, active: true, color: '#d97706' }
+  ];
+
+  // Realistic waypoint paths from FreshKart Hub (Anna Nagar) to Chennai customer pins
+  const GPS_ROUTES = {
+    '600040': [
+      [13.0850, 80.2101], [13.0862, 80.2065], [13.0884, 80.2040], [13.0898, 80.2012], [13.0892, 80.1975]
+    ],
+    '600099': [
+      [13.0850, 80.2101], [13.0955, 80.2105], [13.1060, 80.2112], [13.1155, 80.2108], [13.1240, 80.2121]
+    ],
+    '600010': [
+      [13.0850, 80.2101], [13.0846, 80.2185], [13.0835, 80.2275], [13.0830, 80.2355], [13.0825, 80.2420]
+    ],
+    '600018': [
+      [13.0850, 80.2101], [13.0760, 80.2155], [13.0620, 80.2290], [13.0475, 80.2425], [13.0335, 80.2508]
+    ],
+    '600028': [
+      [13.0850, 80.2101], [13.0720, 80.2225], [13.0550, 80.2390], [13.0390, 80.2525], [13.0255, 80.2640]
+    ]
+  };
+
+  function geoToXY(lat, lng) {
+    const x = ((lng - GPS_GEO.minLng) / (GPS_GEO.maxLng - GPS_GEO.minLng)) * GPS_GEO.w;
+    const y = ((GPS_GEO.maxLat - lat) / (GPS_GEO.maxLat - GPS_GEO.minLat)) * GPS_GEO.h;
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+  }
+
+  function xyToGeo(x, y) {
+    const lng = GPS_GEO.minLng + (x / GPS_GEO.w) * (GPS_GEO.maxLng - GPS_GEO.minLng);
+    const lat = GPS_GEO.maxLat - (y / GPS_GEO.h) * (GPS_GEO.maxLat - GPS_GEO.minLat);
+    return { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) };
+  }
+
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function routeDistanceKm(pts) {
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += haversineKm(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+    return total;
+  }
+
+  function gpsEtaMins(km, speedKmph = 24) {
+    if (km <= 0.08) return 1;
+    return Math.max(1, Math.round((km / speedKmph) * 60) + 1);
+  }
+
+  function fmtCoord(lat, lng) {
+    return `${Number(lat).toFixed(4)}° N, ${Number(lng).toFixed(4)}° E`;
+  }
+
+  function interpolateRoute(pts, t) {
+    const clamped = Math.max(0, Math.min(1, t));
+    if (!pts || pts.length < 2) return { lat: GPS_STORE_HUB.lat, lng: GPS_STORE_HUB.lng, trail: pts || [], remainingKm: 0 };
+    const segLens = [];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const l = haversineKm(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+      segLens.push(l); total += l;
+    }
+    const target = total * clamped;
+    let acc = 0;
+    const trail = [pts[0]];
+    for (let i = 0; i < segLens.length; i++) {
+      if (acc + segLens[i] >= target || i === segLens.length - 1) {
+        const localT = segLens[i] > 0 ? Math.max(0, Math.min(1, (target - acc) / segLens[i])) : 0;
+        const lat = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * localT;
+        const lng = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * localT;
+        trail.push([lat, lng]);
+        return { lat, lng, trail, remainingKm: Math.max(0, total - target), totalKm: total };
+      }
+      acc += segLens[i];
+      trail.push(pts[i + 1]);
+    }
+    return { lat: pts[pts.length - 1][0], lng: pts[pts.length - 1][1], trail: pts, remainingKm: 0, totalKm: total };
+  }
+
+  function kmToRxRy(km) {
+    // 1 deg lat ~ 111 km, 1 deg lng ~ 108 km around Chennai (13°N)
+    const rx = (km / 108) / (GPS_GEO.maxLng - GPS_GEO.minLng) * GPS_GEO.w;
+    const ry = (km / 111) / (GPS_GEO.maxLat - GPS_GEO.minLat) * GPS_GEO.h;
+    return { rx: Math.round(rx), ry: Math.round(ry) };
+  }
+
+  function findNearestPin(lat, lng, zones) {
+    let best = zones[0];
+    let bestD = Infinity;
+    for (const z of zones) {
+      const d = haversineKm(lat, lng, z.lat, z.lng);
+      if (d < bestD) { bestD = d; best = z; }
+    }
+    return { zone: best, distKm: bestD };
+  }
+
+  function defaultGpsPolicy() {
+    return {
+      pingIntervalSec: 5,
+      retentionDays: 30,
+      customerSeeOnAssigned: true,
+      managerSeeActiveTrail: true,
+      hideOffDutyRiders: true,
+      adminBreakGlass: false,
+      prominentDisclosureEnabled: true
+    };
+  }
+
+  function gpsRbacRows(policy) {
+    return [
+      { key: 'Own Live Order GPS', cust: policy.customerSeeOnAssigned ? 'Assigned+' : 'OFD Only', dp: 'Assigned Only', mgr: 'All Active', adm: 'All Active' },
+      { key: 'Broadcast Own GPS', cust: 'Pin Picker Only', dp: 'On-Shift Only', mgr: 'No', adm: 'No' },
+      { key: 'Other Riders / Fleet Map', cust: 'Blocked', dp: 'Blocked', mgr: 'Active Only', adm: 'All Active' },
+      { key: 'Off-Duty Rider Location', cust: 'Blocked', dp: 'Auto-Paused', mgr: 'Redacted', adm: policy.adminBreakGlass ? 'Break-Glass*' : 'Redacted' },
+      { key: 'Other Customers Addresses', cust: 'Blocked', dp: 'Blocked', mgr: 'Active Drops', adm: 'Full' },
+      { key: 'Active-Trip Breadcrumbs', cust: 'Hidden', dp: 'Own Leg', mgr: policy.managerSeeActiveTrail ? 'Allowed' : 'Locked', adm: 'Allowed' },
+      { key: 'Historical Route Playback', cust: 'Blocked', dp: 'Blocked', mgr: 'Admin Only', adm: 'Allowed' },
+      { key: 'Edit Geofences / PIN Zones', cust: 'Blocked', dp: 'Blocked', mgr: 'Admin Only', adm: 'Allowed' },
+      { key: 'Export Raw GPS Audit CSV', cust: 'Blocked', dp: 'Blocked', mgr: 'Admin Only', adm: 'Allowed' },
+      { key: 'Modify GPS RBAC Policy', cust: 'Blocked', dp: 'Blocked', mgr: 'Admin Only', adm: 'Allowed' }
+    ];
+  }
+
+  function buildChennaiSvgMap(opts = {}) {
+    const {
+      id = 'gps-svg-map',
+      zones = DEFAULT_GPS_ZONES,
+      showZones = true,
+      showStore = true,
+      routes = [],       // [{ pts, color, dashed, width, trail }]
+      customers = [],    // [{ lat, lng, label, sub, pin, color, onClick }]
+      riders = [],       // [{ id, name, lat, lng, color, status, heading, selected, onClick, badge }]
+      pickPin = null,    // { lat, lng, label }
+      interactivePick = '', // JS callback name e.g. 'onMapPickClick'
+      compact = false
+    } = opts;
+
+    // Stylized Central-North Chennai geography (roads, Cooum & Adyar rivers, parks)
+    const roadLine = (arr, sw, col, dash = '') => {
+      const p = arr.map(([la, ln]) => { const q = geoToXY(la, ln); return `${q.x},${q.y}`; }).join(' ');
+      return `<polyline points="${p}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" ${dash ? `stroke-dasharray="${dash}"` : ''} />`;
+    };
+
+    const cooum = roadLine([[13.076,80.180],[13.073,80.205],[13.070,80.225],[13.073,80.248],[13.070,80.268],[13.068,80.285]], 9, '#bfdbfe');
+    const adyar = roadLine([[13.016,80.195],[13.018,80.225],[13.015,80.252],[13.013,80.285]], 11, '#bfdbfe');
+    const park1 = geoToXY(13.085, 80.214);
+    const park2 = geoToXY(13.047, 80.252);
+    const park3 = geoToXY(13.112, 80.208);
+
+    const gridLines = [];
+    for (let x = 68; x < 680; x += 68) gridLines.push(`<line x1="${x}" y1="0" x2="${x}" y2="460" stroke="#dde7e2" stroke-width="0.7" />`);
+    for (let y = 46; y < 460; y += 46) gridLines.push(`<line x1="0" y1="${y}" x2="680" y2="${y}" stroke="#dde7e2" stroke-width="0.7" />`);
+
+    const majorRoads = [
+      // JN Salai / 100 Ft Inner Ring Rd
+      roadLine([[13.135,80.204],[13.110,80.203],[13.086,80.203],[13.060,80.207],[13.030,80.206]], 5.5, '#ffffff'),
+      // Poonamallee High Rd (EVR Salai)
+      roadLine([[13.082,80.180],[13.079,80.208],[13.078,80.235],[13.081,80.262],[13.082,80.285]], 5, '#ffffff'),
+      // Anna Salai (Mount Rd)
+      roadLine([[13.012,80.215],[13.036,80.237],[13.058,80.252],[13.072,80.270],[13.084,80.284]], 5, '#fef9c3'),
+      // Paper Mills / Kolathur Rd
+      roadLine([[13.124,80.184],[13.123,80.212],[13.115,80.238],[13.105,80.258]], 4, '#ffffff'),
+      // New Avadi Rd
+      roadLine([[13.097,80.180],[13.088,80.218],[13.084,80.244],[13.083,80.270]], 3.6, '#ffffff'),
+      // RK Mutt / Mandaveli Rd
+      roadLine([[13.050,80.258],[13.036,80.262],[13.022,80.266],[13.012,80.268]], 3.8, '#ffffff'),
+      // Secondary connectors
+      roadLine([[13.112,80.212],[13.090,80.232],[13.060,80.240],[13.033,80.251]], 2.8, '#ffffff')
+    ].join('');
+
+    const zoneSvg = showZones ? zones.map(z => {
+      const c = geoToXY(z.lat, z.lng);
+      const { rx, ry } = kmToRxRy(z.radiusKm || 1.5);
+      const op = z.active ? 0.10 : 0.04;
+      const stroke = z.active ? z.color : '#94a3b8';
+      return `<g>
+        <ellipse cx="${c.x}" cy="${c.y}" rx="${rx}" ry="${ry}" fill="${stroke}" fill-opacity="${op}" stroke="${stroke}" stroke-width="1.6" stroke-dasharray="${z.active?'5 4':'2 4'}" />
+        <text x="${c.x}" y="${c.y - ry + 13}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${z.active?stroke:'#64748b'}" opacity="0.9">${z.pin} · ${z.label}${z.active?'':' (OFF)'}</text>
+      </g>`;
+    }).join('') : '';
+
+    const routeSvg = routes.map(rt => {
+      const fullPts = (rt.pts || []).map(([la, ln]) => { const q = geoToXY(la, ln); return `${q.x},${q.y}`; }).join(' ');
+      const trailPts = (rt.trail || []).map(([la, ln]) => { const q = geoToXY(la, ln); return `${q.x},${q.y}`; }).join(' ');
+      return `<g>
+        ${fullPts ? `<polyline points="${fullPts}" fill="none" stroke="${rt.color || '#059669'}" stroke-width="${rt.width || 3.2}" stroke-opacity="0.35" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+        ${trailPts ? `<polyline points="${trailPts}" fill="none" stroke="${rt.color || '#059669'}" stroke-width="${(rt.width || 3.2) + 0.8}" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+      </g>`;
+    }).join('');
+
+    const areaLabels = [
+      { label: 'KOLATHUR', lat: 13.128, lng: 80.228 },
+      { label: 'ANNA NAGAR', lat: 13.093, lng: 80.214 },
+      { label: 'KILPAUK', lat: 13.081, lng: 80.251 },
+      { label: 'NUNGAMBAKKAM', lat: 13.058, lng: 80.241 },
+      { label: 'ALWARPET', lat: 13.035, lng: 80.236 },
+      { label: 'MANDAVELI', lat: 13.021, lng: 80.270 }
+    ].map(a => {
+      const p = geoToXY(a.lat, a.lng);
+      return `<text x="${p.x}" y="${p.y}" font-size="8.5" font-weight="700" fill="#64748b" letter-spacing="0.08em" opacity="0.72" text-anchor="middle">${a.label}</text>`;
+    }).join('');
+
+    const storeXY = geoToXY(GPS_STORE_HUB.lat, GPS_STORE_HUB.lng);
+    const storeSvg = showStore ? `
+      <g transform="translate(${storeXY.x}, ${storeXY.y})">
+        <circle r="13" fill="#0f172a" stroke="#fff" stroke-width="2.5" />
+        <text y="4" text-anchor="middle" font-size="11" fill="#fff">S</text>
+        <rect x="-42" y="15" width="84" height="15" rx="4" fill="rgba(15,23,42,0.86)" />
+        <text y="25.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">FreshKart Hub</text>
+      </g>` : '';
+
+    const custSvg = customers.map(c => {
+      const p = geoToXY(c.lat, c.lng);
+      const clickAttr = c.onClick ? `style="cursor:pointer" onclick="${c.onClick}"` : '';
+      return `<g transform="translate(${p.x}, ${p.y})" ${clickAttr}>
+        <path d="M0,0 C-8,-10 -10,-16 -10,-20 A10,10 0 1,1 10,-20 C10,-16 8,-10 0,0 Z" fill="${c.color || '#dc2626'}" stroke="#fff" stroke-width="2" />
+        <circle cx="0" cy="-20" r="3.6" fill="#fff" />
+        ${c.label ? `<rect x="-38" y="3" width="76" height="14" rx="4" fill="rgba(255,255,255,0.92)" stroke="${c.color||'#dc2626'}" stroke-width="0.8" />
+        <text y="12.5" text-anchor="middle" font-size="8.3" font-weight="700" fill="#0f172a">${c.label}</text>` : ''}
+      </g>`;
+    }).join('');
+
+    const riderSvg = riders.map(r => {
+      const p = geoToXY(r.lat, r.lng);
+      const col = r.color || '#059669';
+      const clickAttr = r.onClick ? `style="cursor:pointer" onclick="${r.onClick}"` : '';
+      const tag = r.badge || r.name.split(' ')[0];
+      return `<g transform="translate(${p.x}, ${p.y})" ${clickAttr}>
+        ${r.live !== false ? `<circle r="16" fill="${col}" class="gps-marker-pulse" />` : ''}
+        ${r.selected ? `<circle r="19" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-dasharray="3 2" />` : ''}
+        <circle r="12" fill="${col}" stroke="#fff" stroke-width="2.5" />
+        <text y="4" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">${(r.initials || tag.slice(0,2)).toUpperCase()}</text>
+        <rect x="-38" y="-31" width="76" height="15" rx="4" fill="rgba(15,23,42,0.9)" />
+        <text y="-21" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">${tag}</text>
+      </g>`;
+    }).join('');
+
+    const pickSvg = pickPin ? (() => {
+      const p = geoToXY(pickPin.lat, pickPin.lng);
+      return `<g transform="translate(${p.x}, ${p.y})">
+        <circle r="15" fill="#2563eb" fill-opacity="0.22" class="gps-marker-pulse" />
+        <path d="M0,0 C-9,-11 -11,-17 -11,-22 A11,11 0 1,1 11,-22 C11,-17 9,-11 0,0 Z" fill="#2563eb" stroke="#fff" stroke-width="2.2" />
+        <circle cx="0" cy="-22" r="4" fill="#fff" />
+        <rect x="-42" y="4" width="84" height="15" rx="4" fill="#1e3a8a" />
+        <text y="14" text-anchor="middle" font-size="8.3" font-weight="700" fill="#fff">${pickPin.label || 'Selected Pin'}</text>
+      </g>`;
+    })() : '';
+
+    const svgClick = interactivePick ? `onclick="${interactivePick}(event,this)" style="cursor:crosshair;"` : '';
+    const viewBox = compact ? '70 25 530 415' : '0 0 680 460';
+
+    return `<svg id="${id}" viewBox="${viewBox}" ${svgClick} role="img" aria-label="Chennai Live GPS Map">
+      <rect width="680" height="460" fill="#edf3f0" />
+      ${gridLines.join('')}
+      <!-- Parks & Water -->
+      <ellipse cx="${park1.x}" cy="${park1.y}" rx="18" ry="12" fill="#cde8d4" />
+      <ellipse cx="${park2.x}" cy="${park2.y}" rx="16" ry="10" fill="#cde8d4" />
+      <ellipse cx="${park3.x}" cy="${park3.y}" rx="20" ry="11" fill="#cde8d4" />
+      ${cooum}
+      ${adyar}
+      <text x="580" y="250" font-size="8" font-weight="700" fill="#3b82f6" opacity="0.7">Cooum River</text>
+      <text x="330" y="452" font-size="8" font-weight="700" fill="#3b82f6" opacity="0.7">Adyar River</text>
+      ${majorRoads}
+      ${areaLabels}
+      ${zoneSvg}
+      ${routeSvg}
+      ${storeSvg}
+      ${custSvg}
+      ${riderSvg}
+      ${pickSvg}
+    </svg>`;
+  }
+
+  function svgPointToLatLng(evt, svgEl) {
+    const pt = svgEl.createSVGPoint();
+    pt.x = evt.clientX; pt.y = evt.clientY;
+    const ctm = svgEl.getScreenCTM();
+    if (!ctm) return { lat: GPS_STORE_HUB.lat, lng: GPS_STORE_HUB.lng };
+    const local = pt.matrixTransform(ctm.inverse());
+    return xyToGeo(local.x, local.y);
+  }
+
+  // ---------- CUSTOMER GPS RBAC & LIVE TRACKING LOGIC ----------
+  function canCustomerViewRiderGps(o) {
+    if (!o) return { allowed: false, reason: 'Order not found.' };
+    if (o.status === 'Delivered') return { allowed: false, reason: 'GPS session closed — rider location is hidden immediately after delivery to protect partner privacy.' };
+    if (o.status === 'Cancelled') return { allowed: false, reason: 'Order cancelled — no live GPS session active.' };
+    if (o.status === 'Payment Pending' || o.status === 'Confirmed' || o.status === 'Packing') {
+      return { allowed: false, reason: 'No delivery partner dispatched yet. Live GPS unlocks once your order reaches ' + (state.gpsRbacPolicy && state.gpsRbacPolicy.customerSeeOnAssigned ? 'Assigned.' : 'Out for Delivery.') };
+    }
+    if (o.status === 'Assigned' && state.gpsRbacPolicy && !state.gpsRbacPolicy.customerSeeOnAssigned) {
+      return { allowed: false, reason: 'Admin policy restricts Customer live GPS to "Out for Delivery" status only.' };
+    }
+    return { allowed: true, reason: 'Active order RBAC verified.' };
+  }
+
+  function renderCustomerOrderGpsCard(o) {
+    const rbac = canCustomerViewRiderGps(o);
+    const pin = o.pin || '600040';
+    const pts = GPS_ROUTES[pin] || GPS_ROUTES['600040'];
+    const custEnd = pts[pts.length - 1];
+
+    if (!rbac.allowed) {
+      return `
+        <div class="m-card" style="background:var(--surface-soft);border-style:dashed;">
+          <div class="flex justify-between items-center mb-1">
+            <h3 style="font-size:13px;font-weight:800;">🛰️ Live Rider GPS</h3>
+            <span class="badge b-slate" style="font-size:9.5px;">RBAC Protected</span>
+          </div>
+          <p class="muted" style="font-size:11.8px;line-height:1.45;">${esc(rbac.reason)}</p>
+          <button class="btn btn-sm mt-2" onclick="openCustomerGpsRbacSheet()">View Customer GPS Access Rules</button>
+        </div>`;
+    }
+
+    const t = state.gpsProgress[o.id] !== undefined ? state.gpsProgress[o.id] : 0.45;
+    const pos = interpolateRoute(pts, t);
+    const eta = gpsEtaMins(pos.remainingKm, 24);
+    const riderName = o.partnerName || 'Assigned Rider';
+    const initials = riderName.split(' ').map(s => s[0]).join('').slice(0, 2).toUpperCase();
+
+    return `
+      <div class="m-card" style="padding:10px;">
+        <div class="flex justify-between items-center mb-2">
+          <div>
+            <h3 style="font-size:13.5px;font-weight:800;">Live Delivery Map</h3>
+            <div class="muted" style="font-size:10.5px;">RBAC: Own active order only · Other riders hidden</div>
+          </div>
+          <span class="badge b-emerald" style="font-size:10px;">ETA ~${eta} min</span>
+        </div>
+        <div class="gps-map-card" id="cust-live-map-wrap">
+          <div class="gps-hud-top">
+            <span class="gps-pill"><span class="gps-live-dot ${state.gpsSimPlaying?'':'paused'}"></span> ${state.gpsSimPlaying?'LIVE GPS':'PAUSED'} · ${pos.remainingKm.toFixed(2)} km</span>
+            <span class="gps-pill mono" id="cust-gps-coord">${fmtCoord(pos.lat, pos.lng)}</span>
+          </div>
+          ${buildChennaiSvgMap({
+            id: 'cust-order-live-map',
+            compact: true,
+            showZones: false,
+            showStore: true,
+            routes: [{ pts, trail: pos.trail, color: '#059669', width: 3.4 }],
+            customers: [{ lat: custEnd[0], lng: custEnd[1], label: 'Your Home', color: '#dc2626' }],
+            riders: [{ id: 'R', name: riderName, initials, lat: pos.lat, lng: pos.lng, color: '#059669', badge: riderName.split(' ')[0] + ' · ' + eta + 'm', live: state.gpsSimPlaying }]
+          })}
+          <div class="gps-hud-bottom">
+            <div class="gps-legend">
+              <span class="gps-leg-item"><span class="gps-swatch" style="background:#0f172a;"></span>Store</span>
+              <span class="gps-leg-item"><span class="gps-swatch" style="background:#059669;"></span>${esc(riderName.split(' ')[0])}</span>
+              <span class="gps-leg-item"><span class="gps-swatch" style="background:#dc2626;"></span>Drop</span>
+            </div>
+            <button class="btn btn-sm" style="padding:3px 8px;font-size:10.5px;" onclick="toggleCustGpsPlay()">${state.gpsSimPlaying?'Pause':'Play'}</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function requestCustomerGpsPin() {
+    openSheet('Location Permission Disclosure', `
+      <div class="gps-disclosure-box mb-3">
+        <strong>Prominent Location Disclosure (Play Policy 2026):</strong><br/>
+        FreshKart collects <strong>one-time foreground location</strong> solely to center the map and auto-detect your serviceable Chennai PIN code when saving a delivery address. We do <strong>not</strong> access background location on the Customer App and do <strong>not</strong> use location for ads.
+      </div>
+      <div class="flex-col gap-2">
+        <button class="btn btn-primary btn-block" onclick="grantCustomerLoc('fine')">Allow Precise Location (One-Time)</button>
+        <button class="btn btn-soft btn-block" onclick="grantCustomerLoc('coarse')">Allow Approximate (Coarse) Only</button>
+        <button class="btn btn-block" onclick="closeSheet();toast('Location declined — enter PIN manually','warn')">Deny &amp; Type Manually</button>
+      </div>
+    `);
+  }
+
+  function grantCustomerLoc(scope) {
+    state.locPermission = { granted: true, scope, disclosed: true };
+    const defaultPin = scope === 'coarse' ? { lat: 13.0885, lng: 80.2015 } : { lat: 13.0892, lng: 80.1975 };
+    state.mapPickPin = defaultPin;
+    closeSheet();
+    save(); render();
+    const pinInp = document.getElementById('af-pin');
+    const near = findNearestPin(defaultPin.lat, defaultPin.lng, DEFAULT_GPS_ZONES);
+    if (pinInp && near.zone) { pinInp.value = near.zone.pin; checkPinLive(near.zone.pin); }
+    toast(`${scope === 'fine' ? 'Precise' : 'Coarse'} one-time GPS enabled — tap map to adjust pin`);
+  }
+
+  function onCustMapPick(evt, svgEl) {
+    const g = svgPointToLatLng(evt, svgEl);
+    state.mapPickPin = g;
+    const near = findNearestPin(g.lat, g.lng, DEFAULT_GPS_ZONES);
+    save();
+    renderKeepScroll();
+    const pinInp = document.getElementById('af-pin');
+    if (pinInp && near.zone) { pinInp.value = near.zone.pin; checkPinLive(near.zone.pin); }
+    toast(`Pinned near ${near.zone.label} (${near.zone.pin})`);
+  }
+
+  function openCustomerGpsRbacSheet() {
+    openSheet('Customer GPS RBAC & Privacy', `
+      <div class="muted mb-2" style="font-size:12px;">Your <strong>CUSTOMER</strong> role has strict least-privilege GPS access enforced server-side:</div>
+      <div class="gps-rbac-grid mb-3">
+        <div class="gps-rbac-item allow">✓ Own active order live map</div>
+        <div class="gps-rbac-item allow">✓ One-time address pin picker</div>
+        <div class="gps-rbac-item deny">✕ Other customers' addresses</div>
+        <div class="gps-rbac-item deny">✕ Fleet / other riders map</div>
+        <div class="gps-rbac-item deny">✕ Off-duty / post-delivery GPS</div>
+        <div class="gps-rbac-item deny">✕ Historical route archive</div>
+        <div class="gps-rbac-item deny">✕ Geofence / RBAC editing</div>
+        <div class="gps-rbac-item deny">✕ Raw GPS CSV export</div>
+      </div>
+      <div class="notice notice-emerald mb-2" style="font-size:11.5px;">
+        <span><strong>Current Policy:</strong> Rider live GPS visible from <strong>${state.gpsRbacPolicy && state.gpsRbacPolicy.customerSeeOnAssigned ? 'Assigned' : 'Out for Delivery'}</strong> until Delivered (auto-closes on drop-off).</span>
+      </div>
+      ${state.locPermission && state.locPermission.granted
+        ? `<button class="btn btn-danger-outline btn-block btn-sm" onclick="state.locPermission={granted:false,scope:'none',disclosed:false};save();closeSheet();render();toast('Revoked app GPS pin permission','warn')">Revoke Location Permission</button>`
+        : `<button class="btn btn-primary btn-block btn-sm" onclick="closeSheet();go('address-form')">Set Address via GPS Pin Picker</button>`}
+    `);
+  }
+
+  function toggleCustGpsPlay() {
+    state.gpsSimPlaying = !state.gpsSimPlaying;
+    const lbl = document.getElementById('cust-gps-play-lbl');
+    if (lbl) lbl.textContent = state.gpsSimPlaying ? 'Pause Live Rider GPS' : 'Resume Live Rider GPS';
+    save();
+    if (screen === 'order-detail') renderKeepScroll();
+    toast(state.gpsSimPlaying ? 'Live GPS simulation resumed' : 'Live GPS simulation paused');
+  }
+
+  function toggleCustomerAssignedPolicy() {
+    if (!state.gpsRbacPolicy) state.gpsRbacPolicy = { customerSeeOnAssigned: true };
+    state.gpsRbacPolicy.customerSeeOnAssigned = !state.gpsRbacPolicy.customerSeeOnAssigned;
+    const lbl = document.getElementById('cust-rbac-policy-lbl');
+    if (lbl) lbl.textContent = state.gpsRbacPolicy.customerSeeOnAssigned ? 'Policy: Assigned+ Visible' : 'Policy: OFD Only';
+    save(); renderKeepScroll();
+    toast(`Simulated Admin GPS policy: Customer sees rider at ${state.gpsRbacPolicy.customerSeeOnAssigned ? 'Assigned+' : 'Out for Delivery only'}`);
+  }
+
+  // Smooth live rider movement ticker
+  setInterval(() => {
+    if (!state.gpsSimPlaying) return;
+    let moved = false;
+    state.orders.forEach(o => {
+      if (o.status === 'Assigned' || o.status === 'Out for Delivery') {
+        const cur = state.gpsProgress[o.id] !== undefined ? state.gpsProgress[o.id] : 0.25;
+        let next = cur + (o.status === 'Out for Delivery' ? 0.03 : 0.015);
+        if (next > 0.96) next = 0.22; // loop smoothly for continuous demo
+        state.gpsProgress[o.id] = Number(next.toFixed(3));
+        moved = true;
+      }
+    });
+    if (moved && screen === 'order-detail') {
+      const o = state.orders.find(x => x.id === state.selectedOrderId) || state.orders[0];
+      if (o && canCustomerViewRiderGps(o).allowed) renderKeepScroll();
+    }
+  }, 1600);
+
+  // Android WebView native shell + Back button handler
+  if (navigator.userAgent.toLowerCase().includes('; wv') || location.search.includes('native=1')) {
+    document.body.classList.add('native-shell');
+  }
+  function handleAndroidBack() {
+    const sheet = document.getElementById('sheet-backdrop');
+    if (sheet && sheet.classList.contains('open')) { closeSheet(); return 'handled'; }
+    if (historyStack.length > 0) { goBack(); return 'handled'; }
+    if (screen !== 'home' && screen !== 'splash' && screen !== 'login') { go('home', { clearStack: true }); return 'handled'; }
+    return 'exit';
+  }
+
+  Object.assign(window, {
+    handleAndroidBack, requestCustomerGpsPin, grantCustomerLoc, onCustMapPick, openCustomerGpsRbacSheet, toggleCustGpsPlay, toggleCustomerAssignedPolicy,
+    state, go, goBack, addToCart, updateQty, removeOOSFromCart, acceptCartPrices,
+    submitPhoneLogin, otpInput, startOtpTimer, verifyOtp,
+    selectAddress, deleteAddress, checkPinLive, saveAddress,
+    triggerPlaceOrder, finalizeOrder, openCancelSheet, confirmCancelOrder,
+    openReceiptSheet, reorder, openEditProfileSheet, openPolicySheet, openDeleteAccountSheet,
+    nMarkGo, closeSheet, render, toast, save,
+    simulateCartDrift, advanceActiveOrder, toggleFrameless, resetDemo
+  });
+
+  render();
+})();
+</script>
+<script src="fk_api_bridge.js?v=4" data-fk-portal="customer"></script>
+</body>
+</html>

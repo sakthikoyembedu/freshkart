@@ -1,0 +1,1 @@
+"""FreshKart Supermarket FastAPI Backend."""

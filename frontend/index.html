@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FreshKart Supermarket — Live 4-Portal Launcher</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #f0fdf4; color: #0f172a; min-height: 100vh;
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    .wrap { max-width: 900px; width: 100%; }
+    h1 { margin: 0 0 6px; font-size: 28px; color: #14532d; }
+    p.sub { margin: 0 0 24px; color: #475569; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    a.card {
+      display: block; text-decoration: none; color: inherit;
+      background: #fff; border: 1px solid #bbf7d0; border-radius: 14px;
+      padding: 20px; transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 12px rgba(20, 83, 45, 0.06);
+    }
+    a.card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(20, 83, 45, 0.12); }
+    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #dcfce7; color: #166534; margin-bottom: 10px; }
+    .card h2 { margin: 0 0 6px; font-size: 17px; }
+    .card p { margin: 0; font-size: 13px; color: #475569; line-height: 1.45; }
+    .meta { margin-top: 22px; font-size: 12.5px; color: #475569; display: flex; gap: 16px; flex-wrap: wrap; }
+    .meta a { color: #15803d; font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>FreshKart Supermarket — Live Portal Hub</h1>
+    <p class="sub">All 4 HTML apps connected to the live FastAPI + MySQL 8.0 backend (<code>freshkart_db</code>) with auto-sync.</p>
+    <div class="grid">
+      <a class="card" href="supermarket_customer_app-v2.html">
+        <span class="badge">CUSTOMER · OTP</span>
+        <h2>Customer App</h2>
+        <p>Browse catalog, live cart sync, Razorpay/COD checkout, order tracking & cancellations. Demo: <code>CUS-201</code> / OTP <code>123456</code>.</p>
+      </a>
+      <a class="card" href="supermarket_delivery_partner_app-v3.html">
+        <span class="badge">PARTNER · GPS</span>
+        <h2>Delivery Partner App</h2>
+        <p>Shift toggle, assigned queue, Start Delivery, COD cash gate, issue alerts. Demo: <code>DP-101</code> / <code>Partner@2026</code>.</p>
+      </a>
+      <a class="card" href="supermarket_manager_module-v2.html">
+        <span class="badge">MANAGER · OPS</span>
+        <h2>Store Manager Module</h2>
+        <p>Live orders, stock toggles, manual partner dispatch, active fleet GPS (admin controls 403-gated). Demo: <code>MGR-01</code>.</p>
+      </a>
+      <a class="card" href="supermarket_admin_module-v2.html">
+        <span class="badge">ADMIN · FULL</span>
+        <h2>Super Admin Module</h2>
+        <p>Full KPIs, catalog CRUD, payments, webhooks, idempotent refunds, audit logs, GPS break-glass & zones. Demo: <code>ADM-01</code>.</p>
+      </a>
+    </div>
+    <div class="meta">
+      <a href="/health" target="_blank">API Health (/health)</a>
+      <a href="/docs" target="_blank">Swagger Docs (/docs)</a>
+      <span id="status">Checking MySQL backend...</span>
+    </div>
+  </div>
+  <script>
+    fetch('/health').then(r => r.json()).then(d => {
+      document.getElementById('status').textContent =
+        d.database === 'connected' ? '🟢 Connected to MySQL (' + d.db_name + ')' : '🔴 Database issue';
+    }).catch(() => {
+      document.getElementById('status').textContent = '🔴 Backend offline';
+    });
+  </script>
+</body>
+</html>

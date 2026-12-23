@@ -1,0 +1,13 @@
+# Exclude local secrets, virtualenvs, caches, and test artifacts from Cloud Build uploads
+backend/.venv/
+backend/venv/
+backend/.env
+backend/.pytest_cache/
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/*.log
+.git/
+.gitignore
+.DS_Store
+sql/
