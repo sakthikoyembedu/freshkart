@@ -48,6 +48,7 @@
   let lastSyncTime = '';
   let badgeExpanded = false;
   let authMode = 'login'; // 'login' | 'register' (customer only)
+  let pendingCartOps = 0;
   const syncChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('freshkart_live_sync') : null;
   const broadcastSync = (reason = 'update') => {
     try { if (syncChannel) syncChannel.postMessage({ portal: PORTAL, reason, ts: Date.now() }); } catch (_) {}
@@ -242,6 +243,17 @@
     token = '';
     currentUser = null;
     localStorage.removeItem(TOKEN_KEY);
+    if (window.state) {
+      window.state.loggedIn = false;
+      window.state.cart = [];
+      window.state.cartAlerts = [];
+      window.state.addresses = [];
+      window.state.orders = [];
+      window.state.notifications = [];
+      window.state.selectedAddressId = null;
+      window.state.selectedOrderId = null;
+      window.state.lastPlacedOrderId = null;
+    }
     badgeExpanded = false;
     updateBadge();
     showAuthGate();
@@ -359,7 +371,7 @@
   async function syncCustomer() {
     const st = window.state;
     if (!st) return;
-    const [me, products, addresses, cart, orders, notifs, policy] = await Promise.all([
+    const [me, products, addresses, cart, orders, notifs, policy, settings, zones] = await Promise.all([
       api('GET', '/customers/me'),
       api('GET', '/catalog/products'),
       api('GET', '/customers/me/addresses'),
@@ -367,7 +379,24 @@
       api('GET', '/orders'),
       api('GET', '/notifications'),
       api('GET', '/gps/policy'),
+      api('GET', '/admin/settings'),
+      api('GET', '/gps/zones'),
     ]);
+    if (window.STORE && settings) {
+      window.STORE.name = settings.store_name || window.STORE.name;
+      window.STORE.address = settings.store_address || window.STORE.address;
+      window.STORE.flatDeliveryFee = Number(settings.flat_delivery_fee);
+      window.STORE.minOrderValue = Number(settings.min_order_value);
+      window.STORE.cancellationCutoff = settings.cancellation_cutoff || window.STORE.cancellationCutoff;
+      window.STORE.hours = settings.store_hours || window.STORE.hours;
+      window.STORE.fssai = settings.fssai_license || window.STORE.fssai;
+      window.STORE.grievanceOfficer = settings.grievance_officer || window.STORE.grievanceOfficer;
+      window.STORE.grievanceEmail = settings.grievance_email || window.STORE.grievanceEmail;
+      window.STORE.grievancePhone = settings.grievance_phone || window.STORE.grievancePhone;
+      if (Array.isArray(zones)) {
+        window.STORE.serviceablePins = zones.filter((z) => z.is_active).map((z) => z.pin);
+      }
+    }
     st.loggedIn = true;
     st.user = {
       id: me.id,
@@ -382,13 +411,24 @@
       phone: a.phone.replace(/\D/g, '').slice(-10),
       line1: a.line1, landmark: a.landmark || '', city: a.city, pin: a.pin,
       lat: a.lat ? Number(a.lat) : null, lng: a.lng ? Number(a.lng) : null,
+      locationScope: a.location_scope || 'none',
       isDefault: Boolean(a.is_default), serviceable: Boolean(a.is_serviceable),
     }));
     if (st.addresses.length && !st.addresses.some((a) => a.id === st.selectedAddressId)) {
       st.selectedAddressId = (st.addresses.find((a) => a.isDefault) || st.addresses[0]).id;
+    } else if (!st.addresses.length) {
+      st.selectedAddressId = null;
     }
-    st.cart = (cart.items || []).map((c) => ({ productId: c.product_id, qty: Number(c.qty), snapPrice: Number(c.snap_price) }));
-    st.cartAlerts = (cart.alerts || []).map((a) => ({ type: a.type, productId: a.product_id, name: a.product_name, msg: a.message }));
+    if (pendingCartOps === 0) {
+      st.cart = (cart.items || []).map((c) => ({ productId: c.product_id, qty: Number(c.qty), snapPrice: Number(c.snap_price) }));
+      st.cartAlerts = (cart.alerts || []).map((a) => ({
+        kind: a.type === 'out_of_stock' ? 'oos' : 'price',
+        type: a.type,
+        productId: a.product_id,
+        name: a.product_name,
+        msg: a.message,
+      }));
+    }
     st.orders = orders.map(mapOrderCommon);
     if (st.orders.length && !st.orders.some((o) => o.id === st.selectedOrderId)) st.selectedOrderId = st.orders[0].id;
     st.notifications = notifs.map((n) => ({ id: n.id, orderId: n.order_id, title: n.title, body: n.body, text: `${n.title}: ${n.body}`, time: fmtTime(n.created_at), read: Boolean(n.is_read) }));
@@ -539,70 +579,210 @@
 
   // ---------- Action Wrappers ----------
   function wrapCustomerActions() {
-    const origSignOut = window.go;
-    if (origSignOut) {
-      // Redirect app login/otp routes to the real Phone+Password Auth Gate
+    window.customerSignOut = signOutUser;
+
+    const origGo = window.go;
+    if (origGo) {
       window.go = function (screen, opts) {
         if ((screen === 'login' || screen === 'otp') && !token) {
           showAuthGate();
           return;
         }
-        return origSignOut(screen, opts);
+        return origGo(screen, opts);
       };
     }
 
     const origAddToCart = window.addToCart;
     window.addToCart = async function (pid) {
       if (!token) { showAuthGate(); return; }
+      pendingCartOps++;
       if (origAddToCart) origAddToCart(pid);
       try { await api('POST', '/cart/items', { product_id: pid, qty: 1 }); }
-      catch (e) { notify(`Cart sync: ${e.message}`, 'error'); syncCustomer().then(safeRender); }
+      catch (e) { notify(`Cart sync: ${e.message}`, 'error'); }
+      finally {
+        pendingCartOps = Math.max(0, pendingCartOps - 1);
+        if (pendingCartOps === 0) syncCustomer().then(safeRender).catch(() => {});
+      }
     };
 
     const origUpdateQty = window.updateQty;
     window.updateQty = async function (pid, delta) {
       if (!token) { showAuthGate(); return; }
+      pendingCartOps++;
       if (origUpdateQty) origUpdateQty(pid, delta);
       const line = (window.state?.cart || []).find((c) => c.productId === pid);
       const qty = line ? Number(line.qty) : 0;
       try {
         if (qty <= 0) await api('DELETE', `/cart/items/${pid}`);
         else await api('PUT', `/cart/items/${pid}`, { qty });
-      } catch (e) { notify(`Cart sync: ${e.message}`, 'error'); syncCustomer().then(safeRender); }
+      } catch (e) { notify(`Cart sync: ${e.message}`, 'error'); }
+      finally {
+        pendingCartOps = Math.max(0, pendingCartOps - 1);
+        if (pendingCartOps === 0) syncCustomer().then(safeRender).catch(() => {});
+      }
     };
 
     window.removeOOSFromCart = async function () {
       if (!token) { showAuthGate(); return; }
-      try { await api('POST', '/cart/clear-oos'); await syncCustomer(); safeRender(); } catch (_) {}
+      try { await api('POST', '/cart/clear-oos'); await syncCustomer(); safeRender(); notify('Removed out-of-stock items', 'warn'); }
+      catch (e) { notify(e.message, 'error'); }
     };
 
     window.acceptCartPrices = async function () {
       if (!token) { showAuthGate(); return; }
-      try { await api('POST', '/cart/accept-prices'); await syncCustomer(); safeRender(); } catch (_) {}
+      try { await api('POST', '/cart/accept-prices'); await syncCustomer(); safeRender(); notify('Updated prices accepted', 'success'); }
+      catch (e) { notify(e.message, 'error'); }
     };
 
-    window.saveAddress = async function () {
+    window.saveAddress = async function (e) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
       if (!token) { showAuthGate(); return; }
       const st = window.state;
-      const label = document.getElementById('ad-label')?.value.trim() || 'Home';
-      const receiver_name = document.getElementById('ad-name')?.value.trim() || st.user?.name || 'Customer';
-      const phone = document.getElementById('ad-phone')?.value.trim() || st.user?.phone || '';
-      const line1 = document.getElementById('ad-line1')?.value.trim() || '';
-      const landmark = document.getElementById('ad-land')?.value.trim() || '';
-      const city = document.getElementById('ad-city')?.value.trim() || 'Chennai';
-      const pin = document.getElementById('ad-pin')?.value.trim() || '';
+      const label = document.getElementById('af-label')?.value.trim() || 'Home';
+      const receiver_name = document.getElementById('af-name')?.value.trim() || st.user?.name || 'Customer';
+      const phone = document.getElementById('af-phone')?.value.trim() || st.user?.phone || '';
+      const line1 = document.getElementById('af-line1')?.value.trim() || '';
+      const landmark = document.getElementById('af-land')?.value.trim() || '';
+      const city = document.getElementById('af-city')?.value.trim() || 'Chennai';
+      const pin = document.getElementById('af-pin')?.value.trim() || '';
+      if (!/^\d{6}$/.test(pin)) { notify('Enter a valid 6-digit PIN code', 'error'); return; }
+      if (!line1) { notify('Enter street address', 'error'); return; }
+      const body = {
+        label, receiver_name, phone, line1, landmark, city, pin,
+        lat: st.locPermission?.granted ? Number(st.mapPickPin?.lat || 13.085) : null,
+        lng: st.locPermission?.granted ? Number(st.mapPickPin?.lng || 80.2101) : null,
+        location_scope: st.locPermission?.granted ? (st.locPermission.scope || 'fine') : 'none',
+        is_default: true,
+      };
       try {
-        const created = await api('POST', '/customers/me/addresses', {
-          label, receiver_name, phone, line1, landmark, city, pin, is_default: true,
-        });
+        let saved;
+        if (st.editingAddressId && String(st.editingAddressId).startsWith('ADR-')) {
+          saved = await api('PUT', `/customers/me/addresses/${st.editingAddressId}`, body);
+        } else {
+          saved = await api('POST', '/customers/me/addresses', body);
+        }
+        st.editingAddressId = null;
         await syncCustomer();
-        st.selectedAddressId = created.id;
-        notify('Address saved', 'success');
+        st.selectedAddressId = saved.id;
+        notify('Delivery address saved', 'success');
         if (typeof window.go === 'function') window.go('addresses');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
+      } catch (err) {
+        notify(err.message, 'error');
       }
+    };
+
+    window.deleteAddress = async function (id) {
+      if (!token) { showAuthGate(); return; }
+      try {
+        if (String(id).startsWith('ADR-')) {
+          await api('DELETE', `/customers/me/addresses/${id}`);
+        }
+        await syncCustomer();
+        notify('Address removed', 'warn');
+        safeRender();
+      } catch (err) {
+        notify(err.message, 'error');
+      }
+    };
+
+    window.selectAddress = async function (id) {
+      if (!token) { showAuthGate(); return; }
+      window.state.selectedAddressId = id;
+      safeRender();
+      try {
+        if (String(id).startsWith('ADR-')) {
+          await api('PUT', `/customers/me/addresses/${id}`, { is_default: true });
+        }
+        notify('Delivery address updated', 'success');
+      } catch (err) {
+        notify(err.message, 'error');
+      }
+    };
+
+    window.saveCustomerProfile = async function () {
+      if (!token) { showAuthGate(); return; }
+      const full_name = document.getElementById('ep-name')?.value.trim() || '';
+      const email = document.getElementById('ep-mail')?.value.trim() || '';
+      try {
+        await api('PUT', '/customers/me', { full_name: full_name || undefined, email: email || null });
+        if (typeof window.closeSheet === 'function') window.closeSheet();
+        await syncCustomer();
+        notify('Profile updated', 'success');
+        safeRender();
+      } catch (err) {
+        notify(err.message, 'error');
+      }
+    };
+
+    window.submitCustomerPasswordChange = async function () {
+      if (!token) { showAuthGate(); return; }
+      const current_password = document.getElementById('cp-cur')?.value || '';
+      const new_password = document.getElementById('cp-new')?.value || '';
+      if (new_password.length < 6) { notify('New password must be at least 6 characters', 'error'); return; }
+      try {
+        await api('POST', '/auth/change-password', { current_password, new_password });
+        if (typeof window.closeSheet === 'function') window.closeSheet();
+        notify('Password updated successfully!', 'success');
+      } catch (err) {
+        notify(err.message, 'error');
+      }
+    };
+
+    window.submitDeleteAccount = async function () {
+      if (!token) { showAuthGate(); return; }
+      try {
+        await api('POST', '/customers/me/delete-request', { reason: 'Customer requested DPDP account deletion' });
+        if (typeof window.closeSheet === 'function') window.closeSheet();
+        await syncCustomer();
+        notify('Account deletion request submitted', 'warn');
+        safeRender();
+      } catch (err) {
+        notify(err.message, 'error');
+      }
+    };
+
+    window.nMarkGo = async function (nid, oid) {
+      if (!token) { showAuthGate(); return; }
+      try {
+        if (nid) await api('PATCH', `/notifications/${nid}/read`);
+        const n = (window.state?.notifications || []).find((x) => x.id === nid);
+        if (n) n.read = true;
+      } catch (_) {}
+      if (oid && typeof window.go === 'function') window.go('order-detail', { orderId: oid });
+      else safeRender();
+    };
+
+    window.markAllCustomerNotifsRead = async function () {
+      if (!token) { showAuthGate(); return; }
+      try {
+        await api('POST', '/notifications/read-all');
+        await syncCustomer();
+        notify('Marked all read', 'success');
+        safeRender();
+      } catch (err) {
+        notify(err.message, 'error');
+      }
+    };
+
+    window.reorder = async function (oid) {
+      if (!token) { showAuthGate(); return; }
+      const st = window.state;
+      const o = (st.orders || []).find((x) => x.id === oid);
+      if (!o) return;
+      let added = 0;
+      for (const it of (o.items || [])) {
+        if (it.productId) {
+          try {
+            await api('POST', '/cart/items', { product_id: it.productId, qty: it.qty });
+            added++;
+          } catch (_) {}
+        }
+      }
+      await syncCustomer();
+      notify(`Added ${added} available item(s) to cart`, added ? 'success' : 'warn');
+      if (typeof window.go === 'function') window.go('cart');
+      safeRender();
     };
 
     window.finalizeOrder = async function (method) {

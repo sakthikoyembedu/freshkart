@@ -848,39 +848,32 @@
 
   function createSeedState() {
     return {
-      loggedIn: true,
+      loggedIn: false,
       user: {
-        id: 'CUS-201',
-        name: 'Lakshmi Narayanan',
-        phone: '+91 98410 22334',
-        email: 'lakshmi.n@mail.in',
+        id: '',
+        name: '',
+        phone: '',
+        email: '',
         deletionPending: false
       },
-      pendingPhone: '9841022334',
+      pendingPhone: '',
       products: JSON.parse(JSON.stringify(SEED_PRODUCTS)),
-      cart: [
-        { productId: 'PRD-001', qty: 2, snapPrice: 54 },
-        { productId: 'PRD-003', qty: 2, snapPrice: 30 },
-        { productId: 'PRD-008', qty: 1, snapPrice: 185 }
-      ],
+      cart: [],
       cartAlerts: [],
-      addresses: [
-        { id: 'ADDR-1', label: 'Home', name: 'Lakshmi Narayanan', phone: '9841022334', line1: '18, 6th Main Road, Anna Nagar West', landmark: 'Near Tower Park', city: 'Chennai', pin: '600040' },
-        { id: 'ADDR-2', label: 'Work', name: 'Lakshmi Narayanan', phone: '9841022334', line1: '74, SRP Colony, Kolathur', landmark: 'Opp. Bus Stand', city: 'Chennai', pin: '600099' }
-      ],
-      selectedAddressId: 'ADDR-1',
+      addresses: [],
+      selectedAddressId: null,
       editingAddressId: null,
       paymentMethod: 'Razorpay',
       simulatePayFail: false,
       consentChecked: false,
       locPermission: { granted: false, scope: 'none', disclosed: false },
       gpsSimPlaying: true,
-      gpsProgress: { 'ORD-2026-1045': 0.56, 'ORD-2026-1048': 0.14 },
-      mapPickPin: { lat: 13.0892, lng: 80.1975 },
+      gpsProgress: {},
+      mapPickPin: { lat: 13.0850, lng: 80.2101 },
       gpsRbacPolicy: { customerSeeOnAssigned: true },
       selectedProductId: 'PRD-001',
-      selectedOrderId: 'ORD-2026-1048',
-      lastPlacedOrderId: 'ORD-2026-1048',
+      selectedOrderId: null,
+      lastPlacedOrderId: null,
       orders: [
         {
           id: 'ORD-2026-1048', date: '2026-12-23 10:15 AM', status: 'Confirmed',
@@ -1545,7 +1538,7 @@
   function viewAddressForm() {
     const a = state.editingAddressId
       ? (state.addresses.find(x => x.id === state.editingAddressId) || {})
-      : { label: 'Home', name: state.user.name, phone: state.user.phone.replace(/\D/g,'').slice(-10), line1: '', landmark: '', city: 'Chennai', pin: '' };
+      : { label: 'Home', name: (state.user?.name || ''), phone: String(state.user?.phone || '').replace(/\D/g,'').slice(-10), line1: '', landmark: '', city: 'Chennai', pin: '' };
     return `
       <form class="pad flex-col gap-3" onsubmit="saveAddress(event)">
         <div>
@@ -1719,13 +1712,7 @@
           </div>
         </div>
 
-        ${state.paymentMethod==='Razorpay' ? `
-          <div class="m-card" style="border-style:dashed;">
-            <label class="flex items-center justify-between gap-2" style="font-size:12px;cursor:pointer;">
-              <span><strong>QA Test Toggle:</strong> Simulate payment failure</span>
-              <input type="checkbox" ${state.simulatePayFail?'checked':''} onchange="state.simulatePayFail=this.checked;save();" style="accent-color:var(--danger);width:16px;height:16px;" />
-            </label>
-          </div>` : ''}
+        <!-- QA failure toggle hidden in production -->
       </div>`;
   }
 
@@ -1797,6 +1784,16 @@
   // ---------- SCREEN 13: ORDER CONFIRMATION ----------
   function viewConfirmation() {
     const o = state.orders.find(x => x.id === state.lastPlacedOrderId) || state.orders[0];
+    if (!o) {
+      return `
+        <div class="pad-lg text-center" style="margin:auto 0;">
+          <div class="success-ring">✓</div>
+          <h1 style="font-size:22px;font-weight:800;">Order Confirmed!</h1>
+          <p class="muted mt-1" style="font-size:13px;">FreshKart Supermarket has received your order.</p>
+          <button class="btn btn-primary btn-block mt-3" onclick="go('orders',{clearStack:true})">View My Orders</button>
+          <button class="btn btn-block mt-2" onclick="go('home',{clearStack:true})">Continue Shopping</button>
+        </div>`;
+    }
     return `
       <div class="pad-lg text-center" style="margin:auto 0;">
         <div class="success-ring">✓</div>
@@ -2032,6 +2029,11 @@
             <div style="flex:1;"><div class="fw-700">Policies, FSSAI &amp; Grievance</div><div class="muted" style="font-size:11px;">Privacy, Refund &amp; Grievance Officer</div></div>
             <span class="muted">${IC.chev}</span>
           </button>
+          <button class="menu-row" onclick="openChangePasswordSheet()">
+            <div class="menu-ico" style="background:var(--info-soft);">🔑</div>
+            <div style="flex:1;"><div class="fw-700">Change Password</div><div class="muted" style="font-size:11px;">Update your login password securely</div></div>
+            <span class="muted">${IC.chev}</span>
+          </button>
           <button class="menu-row" onclick="openDeleteAccountSheet()">
             <div class="menu-ico" style="background:var(--danger-soft);">🗑️</div>
             <div style="flex:1;"><div class="fw-700" style="color:var(--danger);">Delete My Account</div><div class="muted" style="font-size:11px;">Google Play / Apple mandatory flow</div></div>
@@ -2039,18 +2041,34 @@
           </button>
         </div>
 
-        <button class="btn btn-danger-outline btn-block" onclick="state.loggedIn=false;save();go('login',{clearStack:true});toast('Signed out')">Sign Out</button>
+        <button class="btn btn-danger-outline btn-block" onclick="customerSignOut()">Sign Out</button>
       </div>`;
   }
   function openEditProfileSheet() {
     openSheet('Edit Profile', `
       <label class="f-label">Full Name</label>
-      <input id="ep-name" class="m-input mb-2" value="${esc(state.user.name)}" />
+      <input id="ep-name" class="m-input mb-2" value="${esc(state.user.name || '')}" />
       <label class="f-label">Email Address</label>
-      <input id="ep-mail" class="m-input mb-3" type="email" value="${esc(state.user.email)}" />
-      <button class="btn btn-primary btn-block" onclick="state.user.name=document.getElementById('ep-name').value.trim()||state.user.name;state.user.email=document.getElementById('ep-mail').value.trim();save();closeSheet();render();toast('Profile updated')">Save Changes</button>
+      <input id="ep-mail" class="m-input mb-3" type="email" value="${esc(state.user.email || '')}" />
+      <button class="btn btn-primary btn-block" onclick="saveCustomerProfile()">Save Changes</button>
     `);
   }
+  function saveCustomerProfile() {
+    state.user.name = document.getElementById('ep-name').value.trim() || state.user.name;
+    state.user.email = document.getElementById('ep-mail').value.trim();
+    save(); closeSheet(); render(); toast('Profile updated');
+  }
+  function openChangePasswordSheet() {
+    openSheet('Change Password', `
+      <label class="f-label">Current Password</label>
+      <input id="cp-cur" class="m-input mb-2" type="password" autocomplete="current-password" placeholder="Enter current password" />
+      <label class="f-label">New Password (min 6 chars)</label>
+      <input id="cp-new" class="m-input mb-3" type="password" autocomplete="new-password" placeholder="Enter new password" />
+      <button class="btn btn-primary btn-block" onclick="submitCustomerPasswordChange()">Update Password</button>
+    `);
+  }
+  function submitCustomerPasswordChange() { toast('Connect to backend to change password', 'warn'); }
+  function customerSignOut() { state.loggedIn = false; save(); go('login', { clearStack: true }); toast('Signed out'); }
   function openPolicySheet() {
     openSheet('Store Policies & Grievance', `
       <div class="flex-col gap-2" style="font-size:12px;">
@@ -2064,9 +2082,12 @@
       <div class="notice notice-red mb-3">
         <span>This permanently deletes your profile, login session, and saved delivery addresses (compliant with App Store / Play Store rules). Completed invoice records are retained as required by Indian tax law.</span>
       </div>
-      <button class="btn btn-danger btn-block" onclick="state.user.deletionPending=true;save();closeSheet();render();toast('Account deletion request submitted','warn')">Request Permanent Deletion</button>
+      <button class="btn btn-danger btn-block" onclick="submitDeleteAccount()">Request Permanent Deletion</button>
       <button class="btn btn-block mt-2" onclick="closeSheet()">Keep My Account</button>
     `);
+  }
+  function submitDeleteAccount() {
+    state.user.deletionPending = true; save(); closeSheet(); render(); toast('Account deletion request submitted', 'warn');
   }
 
   // ---------- SCREEN 17: NOTIFICATIONS ----------
@@ -2074,18 +2095,21 @@
     return `
       <div class="pad flex-col gap-2">
         <div class="flex justify-between items-center mb-1">
-          <span class="muted" style="font-size:11.5px;">Push notifications (FCM log)</span>
-          <button class="btn btn-sm" onclick="state.notifications.forEach(n=>n.read=true);save();render();toast('Marked all read')">Mark all read</button>
+          <span class="muted" style="font-size:11.5px;">Order alerts &amp; updates</span>
+          ${state.notifications.length ? `<button class="btn btn-sm" onclick="markAllCustomerNotifsRead()">Mark all read</button>` : ''}
         </div>
-        ${state.notifications.map(n => `
+        ${state.notifications.length ? state.notifications.map(n => `
           <div class="m-card" style="cursor:pointer;${!n.read?'background:#f2fbf7;border-color:var(--primary-border);':''}" onclick="nMarkGo('${n.id}','${n.orderId||''}')">
             <div class="flex justify-between items-center mb-1">
               <span class="fw-700" style="font-size:13px;">${!n.read?'<span style="color:var(--primary);">●</span> ':''}${esc(n.title)}</span>
               <span class="muted" style="font-size:10.5px;">${esc(n.time)}</span>
             </div>
             <div class="muted" style="font-size:12px;">${esc(n.body)}</div>
-          </div>`).join('')}
+          </div>`).join('') : `<div class="m-card text-center muted" style="padding:28px 16px;">No notifications yet.</div>`}
       </div>`;
+  }
+  function markAllCustomerNotifsRead() {
+    state.notifications.forEach(n => n.read = true); save(); render(); toast('Marked all read');
   }
   function nMarkGo(nid, oid) {
     const n = state.notifications.find(x => x.id === nid);
@@ -2795,12 +2819,14 @@
   }
 
   Object.assign(window, {
+    STORE,
     handleAndroidBack, requestCustomerGpsPin, grantCustomerLoc, onCustMapPick, openCustomerGpsRbacSheet, toggleCustGpsPlay, toggleCustomerAssignedPolicy,
     state, go, goBack, addToCart, updateQty, removeOOSFromCart, acceptCartPrices,
     submitPhoneLogin, otpInput, startOtpTimer, verifyOtp,
     selectAddress, deleteAddress, checkPinLive, saveAddress,
     triggerPlaceOrder, finalizeOrder, openCancelSheet, confirmCancelOrder,
-    openReceiptSheet, reorder, openEditProfileSheet, openPolicySheet, openDeleteAccountSheet,
+    openReceiptSheet, reorder, openEditProfileSheet, saveCustomerProfile, openChangePasswordSheet, submitCustomerPasswordChange, customerSignOut,
+    openPolicySheet, openDeleteAccountSheet, submitDeleteAccount, markAllCustomerNotifsRead,
     nMarkGo, closeSheet, render, toast, save,
     simulateCartDrift, advanceActiveOrder, toggleFrameless, resetDemo
   });
@@ -2808,7 +2834,7 @@
   render();
 })();
 </script>
-<script src="fk_api_bridge.js?v=5" data-fk-portal="customer"></script>
+<script src="fk_api_bridge.js?v=6" data-fk-portal="customer"></script>
 <script src="pwa_mobile.js?v=1" data-pwa-app="customer"></script>
 </body>
 </html>
