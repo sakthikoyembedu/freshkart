@@ -1,4 +1,4 @@
-"""Authentication service: Customer OTP (salted SHA-256) and Staff/Partner Argon2id."""
+"""Authentication service: Production Phone + Password (Argon2id) for all 4 roles."""
 
 from datetime import datetime, timedelta
 import logging
@@ -13,24 +13,139 @@ from app.core.security import (
     create_access_token,
     generate_otp,
     hash_otp,
+    hash_password,
     verify_otp_hash,
     verify_password,
 )
 from app.models.users import OtpVerification, User
 from app.utils.ids import next_user_id
-from app.utils.validators import normalize_indian_phone, phone_digits_only
+from app.utils.validators import normalize_indian_phone
 
 logger = logging.getLogger("freshkart.auth")
 
 
-def request_customer_otp(db: Session, raw_phone: str) -> tuple[str, int, str | None]:
-    settings = get_settings()
+def register_customer(
+    db: Session,
+    *,
+    full_name: str,
+    raw_phone: str,
+    password: str,
+    email: str | None = None,
+) -> tuple[User, str]:
+    """Self-signup for a real customer using Indian mobile + Argon2id password."""
     try:
         phone = normalize_indian_phone(raw_phone)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    code = "123456" if settings.DEV_MOCK_OTP else generate_otp(6)
+    clean_name = full_name.strip()
+    if len(clean_name) < 2:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Enter your full name.")
+    if len(password) < 6:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be at least 6 characters.",
+        )
+
+    clean_email = email.strip().lower() if email and email.strip() else None
+
+    if db.scalars(select(User).where(User.phone == phone)).first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="An account with this mobile number already exists. Please sign in.",
+        )
+    if clean_email and db.scalars(select(User).where(User.email == clean_email)).first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="An account with this email already exists.",
+        )
+
+    now = datetime.now()
+    user = User(
+        id=next_user_id(db, User.id, UserRole.CUSTOMER.value),
+        role=UserRole.CUSTOMER.value,
+        full_name=clean_name,
+        email=clean_email,
+        phone=phone,
+        password_hash=hash_password(password),
+        status=UserStatus.ACTIVE.value,
+        auth_mode="Phone + Password",
+        last_login_at=now,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    token = create_access_token(subject=user.id, role=user.role, name=user.full_name)
+    return user, token
+
+
+def login_customer(db: Session, raw_phone: str, password: str) -> tuple[User, str]:
+    """Authenticate a customer using Indian mobile + Argon2id password."""
+    try:
+        phone = normalize_indian_phone(raw_phone)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    user = db.scalars(select(User).where(User.phone == phone)).first()
+    if user is None or user.role != UserRole.CUSTOMER.value:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid mobile number or password.",
+        )
+    if user.status in (UserStatus.DEACTIVATED.value, UserStatus.INACTIVE.value):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Customer account is {user.status}.",
+        )
+    if not user.password_hash:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="No password set for this account. Please contact support or register a new account.",
+        )
+    if not verify_password(password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid mobile number or password.",
+        )
+
+    user.last_login_at = datetime.now()
+    db.commit()
+    db.refresh(user)
+
+    token = create_access_token(subject=user.id, role=user.role, name=user.full_name)
+    return user, token
+
+
+def change_user_password(db: Session, user: User, current_password: str, new_password: str) -> None:
+    """Change password for the currently authenticated user (Argon2id)."""
+    if len(new_password) < 6:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be at least 6 characters.",
+        )
+    if not verify_password(current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Current password is incorrect.",
+        )
+    user.password_hash = hash_password(new_password)
+    db.commit()
+
+
+def request_customer_otp(db: Session, raw_phone: str) -> tuple[str, int, str | None]:
+    settings = get_settings()
+    if not settings.DEV_MOCK_OTP:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo OTP is disabled in production. Please sign in with Phone + Password.",
+        )
+    try:
+        phone = normalize_indian_phone(raw_phone)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    code = generate_otp(6)
     expires_at = datetime.now() + timedelta(minutes=settings.OTP_EXPIRE_MINUTES)
     otp_row = OtpVerification(
         phone=phone,
@@ -42,9 +157,8 @@ def request_customer_otp(db: Session, raw_phone: str) -> tuple[str, int, str | N
     db.add(otp_row)
     db.commit()
 
-    logger.info("[SMS-DLT-STUB] OTP for %s -> %s (expires in %d min)", phone, code, settings.OTP_EXPIRE_MINUTES)
-    hint = "DEV_MOCK_OTP enabled: use OTP 123456" if settings.DEV_MOCK_OTP else None
-    return phone, settings.OTP_EXPIRE_MINUTES * 60, hint
+    logger.info("[SMS-DLT-STUB] OTP generated for %s (expires in %d min)", phone, settings.OTP_EXPIRE_MINUTES)
+    return phone, settings.OTP_EXPIRE_MINUTES * 60, None
 
 
 def verify_customer_otp(
@@ -54,6 +168,11 @@ def verify_customer_otp(
     full_name: str | None = None,
 ) -> tuple[User, str]:
     settings = get_settings()
+    if not settings.DEV_MOCK_OTP:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo OTP is disabled in production. Please sign in with Phone + Password.",
+        )
     try:
         phone = normalize_indian_phone(raw_phone)
     except ValueError as exc:
@@ -69,42 +188,36 @@ def verify_customer_otp(
         .limit(1)
     ).first()
 
-    # In DEV_MOCK_OTP mode, allow 123456 even if the caller skipped /otp/request
-    dev_bypass_ok = settings.DEV_MOCK_OTP and code == "123456"
-
-    if latest is not None:
-        if latest.expires_at < now and not dev_bypass_ok:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="OTP expired. Please request a new OTP.",
-            )
-        if latest.attempts >= settings.OTP_MAX_ATTEMPTS:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Maximum OTP attempts exceeded. Request a new OTP.",
-            )
-        if not verify_otp_hash(phone, code, latest.otp_hash) and not dev_bypass_ok:
-            latest.attempts += 1
-            db.commit()
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid OTP code.",
-            )
-        latest.verified = 1
-    elif not dev_bypass_ok:
+    if latest is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No active OTP challenge found. Request an OTP first.",
         )
+    if latest.expires_at < now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OTP expired. Please request a new OTP.",
+        )
+    if latest.attempts >= settings.OTP_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Maximum OTP attempts exceeded. Request a new OTP.",
+        )
+    if not verify_otp_hash(phone, code, latest.otp_hash):
+        latest.attempts += 1
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid OTP code.",
+        )
+    latest.verified = 1
 
-    # Match existing user strictly; never allow staff/partner to hijack via OTP endpoint
     user = db.scalars(select(User).where(User.phone == phone)).first()
     if user is None:
-        digits = phone_digits_only(phone)
         user = User(
             id=next_user_id(db, User.id, UserRole.CUSTOMER.value),
             role=UserRole.CUSTOMER.value,
-            full_name=(full_name.strip() if full_name else f"FreshKart Customer {digits[-4:]}"),
+            full_name=(full_name.strip() if full_name else "FreshKart Customer"),
             phone=phone,
             status=UserStatus.ACTIVE.value,
             auth_mode="OTP",
@@ -134,7 +247,6 @@ def login_staff_or_partner(db: Session, identifier: str, password: str) -> tuple
     if not ident:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Identifier is required.")
 
-    # Support email or phone (+91 / 10-digit normalized)
     phone_candidate: str | None = None
     if "@" not in ident:
         try:

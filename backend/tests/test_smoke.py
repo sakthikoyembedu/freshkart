@@ -43,12 +43,29 @@ def _login_staff(identifier: str, password: str) -> str:
     return res.json()["access_token"]
 
 
-def _login_customer_otp(phone: str = "+91 98410 22334", otp: str = "123456") -> str:
-    req = client.post("/api/v1/auth/otp/request", json={"phone": phone})
-    assert req.status_code == 200, req.text
-    ver = client.post("/api/v1/auth/otp/verify", json={"phone": phone, "otp": otp})
-    assert ver.status_code == 200, ver.text
-    return ver.json()["access_token"]
+def _register_temp_customer(phone: str, password: str = "FreshPass@2026", name: str = "Smoke Test Customer") -> tuple[str, str]:
+    res = client.post(
+        "/api/v1/auth/customer/register",
+        json={"full_name": name, "phone": phone, "password": password},
+    )
+    assert res.status_code == 201, res.text
+    body = res.json()
+    return body["access_token"], body["user"]["id"]
+
+
+def _cleanup_user(user_id: str) -> None:
+    from app.models.users import User
+    from app.models.system import Notification
+
+    with SessionLocal() as db:
+        for n in db.scalars(select(Notification).where(Notification.user_id == user_id)).all():
+            db.delete(n)
+        for o in db.scalars(select(Order).where(Order.customer_id == user_id)).all():
+            db.delete(o)
+        u = db.get(User, user_id)
+        if u:
+            db.delete(u)
+        db.commit()
 
 
 def test_health_mysql_connected() -> None:
@@ -57,60 +74,106 @@ def test_health_mysql_connected() -> None:
     body = res.json()
     assert body["status"] == "ok"
     assert body["database"] == "connected"
+    assert body["dev_mock_otp"] is False
+    assert body["auth_mode"] == "phone_password"
 
 
-def test_customer_otp_login_and_me() -> None:
-    token = _login_customer_otp("+91 98410 22334", "123456")
-    me = client.get("/api/v1/auth/me", headers=_auth_header(token))
-    assert me.status_code == 200, me.text
-    assert me.json()["id"] == "CUS-201"
-    assert me.json()["role"] == "CUSTOMER"
+def test_demo_otp_disabled_in_production() -> None:
+    req = client.post("/api/v1/auth/otp/request", json={"phone": "+91 98410 22334"})
+    assert req.status_code == 403, req.text
+    ver = client.post("/api/v1/auth/otp/verify", json={"phone": "+91 98410 22334", "otp": "123456"})
+    assert ver.status_code == 403, ver.text
+
+
+def test_customer_phone_password_register_login_and_change() -> None:
+    phone = f"+91 99{uuid.uuid4().int % 100000000:08d}"
+    token, uid = _register_temp_customer(phone, "FreshPass@2026")
+    try:
+        # Duplicate phone blocked
+        dup = client.post(
+            "/api/v1/auth/customer/register",
+            json={"full_name": "Dup User", "phone": phone, "password": "FreshPass@2026"},
+        )
+        assert dup.status_code == 400
+
+        # Wrong password blocked
+        bad = client.post("/api/v1/auth/customer/login", json={"phone": phone, "password": "WrongPassword"})
+        assert bad.status_code == 401
+
+        # Valid login + /me
+        ok = client.post("/api/v1/auth/customer/login", json={"phone": phone, "password": "FreshPass@2026"})
+        assert ok.status_code == 200, ok.text
+        me = client.get("/api/v1/auth/me", headers=_auth_header(token))
+        assert me.status_code == 200 and me.json()["id"] == uid and me.json()["role"] == "CUSTOMER"
+
+        # Change password & verify new password works
+        chg = client.post(
+            "/api/v1/auth/change-password",
+            headers=_auth_header(token),
+            json={"current_password": "FreshPass@2026", "new_password": "NewStrong@2026"},
+        )
+        assert chg.status_code == 200
+        ok2 = client.post("/api/v1/auth/customer/login", json={"phone": phone, "password": "NewStrong@2026"})
+        assert ok2.status_code == 200
+    finally:
+        _cleanup_user(uid)
 
 
 def test_checkout_server_price_enforcement_and_oos_rejection() -> None:
-    token = _login_customer_otp("+91 98410 22334", "123456")
+    phone = f"+91 98{uuid.uuid4().int % 100000000:08d}"
+    token, uid = _register_temp_customer(phone, "FreshPass@2026")
     headers = _auth_header(token)
-
-    # 1. Out-of-stock product (PRD-004 Amul Butter) must be rejected
-    oos_res = client.post(
-        "/api/v1/orders",
-        headers=headers,
-        json={
-            "address_id": "ADR-201-A",
-            "payment_method": "COD",
-            "consent_confirmed": True,
-            "use_cart": False,
-            "items": [{"product_id": "PRD-004", "qty": 4, "client_price": 1.00}],
-        },
-    )
-    assert oos_res.status_code == 400, oos_res.text
-    assert "out of stock" in oos_res.json()["detail"].lower()
-
-    # 2. Tampered client_price must be ignored — server enforces ₹349.00 for PRD-005 + ₹25 fee = ₹374.00
-    ok_res = client.post(
-        "/api/v1/orders",
-        headers=headers,
-        json={
-            "address_id": "ADR-201-A",
-            "payment_method": "COD",
-            "consent_confirmed": True,
-            "use_cart": False,
-            "items": [{"product_id": "PRD-005", "qty": 1, "client_price": 1.00}],
-        },
-    )
-    assert ok_res.status_code == 201, ok_res.text
-    order_data = ok_res.json()
     try:
+        addr = client.post(
+            "/api/v1/customers/me/addresses",
+            headers=headers,
+            json={
+                "label": "Home",
+                "receiver_name": "Smoke Customer",
+                "phone": phone,
+                "line1": "10 Main Road, Anna Nagar West",
+                "city": "Chennai",
+                "pin": "600040",
+                "is_default": True,
+            },
+        )
+        assert addr.status_code == 201, addr.text
+        addr_id = addr.json()["id"]
+
+        # 1. Out-of-stock product (PRD-004 Amul Butter) must be rejected
+        oos_res = client.post(
+            "/api/v1/orders",
+            headers=headers,
+            json={
+                "address_id": addr_id,
+                "payment_method": "COD",
+                "consent_confirmed": True,
+                "use_cart": False,
+                "items": [{"product_id": "PRD-004", "qty": 4, "client_price": 1.00}],
+            },
+        )
+        assert oos_res.status_code == 400, oos_res.text
+        assert "out of stock" in oos_res.json()["detail"].lower()
+
+        # 2. Tampered client_price must be ignored — server enforces ₹349.00 for PRD-005 + ₹25 fee = ₹374.00
+        ok_res = client.post(
+            "/api/v1/orders",
+            headers=headers,
+            json={
+                "address_id": addr_id,
+                "payment_method": "COD",
+                "consent_confirmed": True,
+                "use_cart": False,
+                "items": [{"product_id": "PRD-005", "qty": 1, "client_price": 1.00}],
+            },
+        )
+        assert ok_res.status_code == 201, ok_res.text
+        order_data = ok_res.json()
         assert Decimal(str(order_data["subtotal"])) == Decimal("349.00")
         assert Decimal(str(order_data["delivery_fee"])) == Decimal("25.00")
         assert Decimal(str(order_data["grand_total"])) == Decimal("374.00")
     finally:
-        # Cleanup synthetic test order
-        with SessionLocal() as db:
-            row = db.get(Order, order_data["id"])
-            if row:
-                db.delete(row)
-                db.commit()
+        _cleanup_user(uid)
 
 
 def test_deactivated_partner_login_blocked() -> None:

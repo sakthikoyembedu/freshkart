@@ -1,0 +1,49 @@
+{
+  "id": "/apps/supermarket_delivery_partner_app-v3.html",
+  "name": "FreshKart Delivery Partner",
+  "short_name": "FK Rider",
+  "description": "Assigned order queue, turn-by-turn Chennai navigation, COD cash verification, and live GPS broadcast.",
+  "start_url": "/apps/supermarket_delivery_partner_app-v3.html?pwa=1",
+  "scope": "/apps/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "en-IN",
+  "categories": ["navigation", "business"],
+  "icons": [
+    {
+      "src": "/apps/icons/partner-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apps/icons/partner-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apps/icons/partner-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Assigned Orders",
+      "short_name": "Queue",
+      "url": "/apps/supermarket_delivery_partner_app-v3.html?pwa=1#orders",
+      "icons": [{ "src": "/apps/icons/partner-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Delivery History",
+      "short_name": "History",
+      "url": "/apps/supermarket_delivery_partner_app-v3.html?pwa=1#history",
+      "icons": [{ "src": "/apps/icons/partner-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

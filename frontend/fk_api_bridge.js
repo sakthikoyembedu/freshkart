@@ -1,11 +1,12 @@
 /**
- * FreshKart Supermarket — Live FastAPI + MySQL 8.0 API Bridge
+ * FreshKart Supermarket — Production FastAPI + MySQL API Bridge
  *
- * Connects the 4 standalone HTML portals (Customer, Delivery Partner, Manager, Admin)
- * to the live FastAPI backend at /api/v1 without rewriting any portal layout or CSS.
+ * Zero demo auto-login, zero mock OTP bypass.
+ * All 4 portals authenticate with real Argon2id Phone/Email + Password JWTs.
+ * Customer App supports self-registration (Create Account) + Sign In.
  *
- * Usage: add right before </body> in each HTML file:
- *   <script src="fk_api_bridge.js" data-fk-portal="customer|partner|manager|admin"></script>
+ * Usage:
+ *   <script src="fk_api_bridge.js?v=5" data-fk-portal="customer|partner|manager|admin"></script>
  */
 (() => {
   'use strict';
@@ -22,6 +23,7 @@
       ? (location.port === '8000'
           || location.port === ''
           || location.hostname.endsWith('.run.app')
+          || location.hostname.endsWith('.trycloudflare.com')
           || location.hostname.endsWith('.devtunnels.ms')
           || location.hostname.endsWith('.github.dev')
           ? location.origin
@@ -31,27 +33,28 @@
   const HEALTH_URL = ORIGIN + '/health';
   const TOKEN_KEY = 'fk_live_jwt_' + PORTAL;
 
-  const DEMO_AUTH = {
-    admin: { type: 'staff', identifier: 'admin@freshkart-demo.in', password: 'Demo@2026' },
-    manager: { type: 'staff', identifier: 'priya.mgr@freshkart-demo.in', password: 'Demo@2026' },
-    partner: { type: 'staff', identifier: '+91 98402 11045', password: 'Partner@2026' },
-    customer: { type: 'otp', phone: '+91 98410 22334', otp: '123456' },
+  const PORTAL_META = {
+    customer: { title: 'FreshKart', subtitle: 'Fresh groceries delivered to your door', color: '#059669', icon: '/apps/icons/customer-192.png', allowedRoles: ['CUSTOMER'] },
+    partner: { title: 'FK Rider', subtitle: 'Delivery Partner Sign In', color: '#0f172a', icon: '/apps/icons/partner-192.png', allowedRoles: ['DELIVERY_PARTNER'] },
+    manager: { title: 'FreshKart Manager', subtitle: 'Store Operations Sign In', color: '#0f766e', icon: '/apps/icons/customer-192.png', allowedRoles: ['MANAGER', 'ADMIN'] },
+    admin: { title: 'FreshKart Admin', subtitle: 'Super Admin Console Sign In', color: '#0f172a', icon: '/apps/icons/partner-192.png', allowedRoles: ['ADMIN'] },
   };
+  const META = PORTAL_META[PORTAL] || PORTAL_META.admin;
 
   let token = localStorage.getItem(TOKEN_KEY) || '';
   let currentUser = null;
   let online = false;
   let syncing = false;
-  let autoSyncTimer = null;
   let lastSyncTime = '';
   let badgeExpanded = false;
+  let authMode = 'login'; // 'login' | 'register' (customer only)
   const syncChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('freshkart_live_sync') : null;
   const broadcastSync = (reason = 'update') => {
     try { if (syncChannel) syncChannel.postMessage({ portal: PORTAL, reason, ts: Date.now() }); } catch (_) {}
   };
   if (syncChannel) {
     syncChannel.onmessage = () => {
-      if (online) syncNow(false);
+      if (online && token) syncNow(false);
     };
   }
 
@@ -110,48 +113,172 @@
     return online;
   }
 
-  async function ensureAuth() {
-    if (token) {
-      try {
-        currentUser = await api('GET', '/auth/me');
-        const expectedRole =
-          PORTAL === 'admin' ? 'ADMIN'
-            : PORTAL === 'manager' ? 'MANAGER'
-              : PORTAL === 'partner' ? 'DELIVERY_PARTNER'
-                : 'CUSTOMER';
-        if (currentUser.role === expectedRole) return currentUser;
-      } catch (_) {
-        token = '';
-        localStorage.removeItem(TOKEN_KEY);
-      }
-    }
-    const cfg = DEMO_AUTH[PORTAL];
-    if (cfg.type === 'staff') {
-      const res = await api('POST', '/auth/login', { identifier: cfg.identifier, password: cfg.password }, { noAuth: true });
-      token = res.access_token;
-      currentUser = res.user;
-    } else {
-      await api('POST', '/auth/otp/request', { phone: cfg.phone }, { noAuth: true });
-      const res = await api('POST', '/auth/otp/verify', { phone: cfg.phone, otp: cfg.otp }, { noAuth: true });
-      token = res.access_token;
-      currentUser = res.user;
-    }
-    localStorage.setItem(TOKEN_KEY, token);
-    updateBadge();
-    return currentUser;
+  // ---------- Production Auth Gate (No Auto-Login, No Demo OTP) ----------
+  function hideAuthGate() {
+    const gate = document.getElementById('fk-auth-gate');
+    if (gate) gate.remove();
   }
 
-  // ---------- Field Mappers (Backend JSON <-> HTML Prototype state) ----------
+  function showAuthGate(errorMsg = '') {
+    let gate = document.getElementById('fk-auth-gate');
+    if (!gate) {
+      gate = document.createElement('div');
+      gate.id = 'fk-auth-gate';
+      document.body.appendChild(gate);
+    }
+    const isCustomer = PORTAL === 'customer';
+    const isPartner = PORTAL === 'partner';
+    const isReg = isCustomer && authMode === 'register';
+    const identLabel = isCustomer || isPartner ? 'Mobile Number (+91)' : 'Email or Mobile Number';
+    const identPlaceholder = isCustomer || isPartner ? '10-digit mobile (e.g. 9841022334)' : 'admin@yourdomain.com';
+
+    gate.style.cssText = [
+      'position:fixed', 'inset:0', 'z-index:200000',
+      'display:flex', 'align-items:center', 'justify-content:center',
+      'padding:20px', 'overflow-y:auto',
+      `background:linear-gradient(160deg, ${META.color} 0%, #0f172a 100%)`,
+      'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif',
+    ].join(';');
+
+    gate.innerHTML = `
+      <div style="width:100%;max-width:390px;background:#ffffff;border-radius:20px;padding:26px 22px;box-shadow:0 24px 60px rgba(0,0,0,0.32);">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+          <img src="${META.icon}" alt="${META.title}" style="width:48px;height:48px;border-radius:12px;flex-shrink:0;" onerror="this.style.display='none'" />
+          <div>
+            <div style="font-size:20px;font-weight:800;color:#0f172a;line-height:1.15;">${META.title}</div>
+            <div style="font-size:12.5px;color:#64748b;margin-top:2px;">${META.subtitle}</div>
+          </div>
+        </div>
+
+        ${isCustomer ? `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#f1f5f9;padding:4px;border-radius:11px;margin-bottom:16px;">
+            <button type="button" id="fk-tab-login" style="border:0;border-radius:8px;padding:8px;font-weight:700;font-size:13px;cursor:pointer;background:${!isReg ? '#fff' : 'transparent'};color:${!isReg ? '#059669' : '#475569'};box-shadow:${!isReg ? '0 1px 4px rgba(0,0,0,0.08)' : 'none'};">Sign In</button>
+            <button type="button" id="fk-tab-register" style="border:0;border-radius:8px;padding:8px;font-weight:700;font-size:13px;cursor:pointer;background:${isReg ? '#fff' : 'transparent'};color:${isReg ? '#059669' : '#475569'};box-shadow:${isReg ? '0 1px 4px rgba(0,0,0,0.08)' : 'none'};">Create Account</button>
+          </div>
+        ` : ''}
+
+        ${errorMsg ? `<div style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:10px;padding:9px 11px;font-size:12.5px;font-weight:600;margin-bottom:12px;">${errorMsg}</div>` : ''}
+
+        <form id="fk-auth-form" autocomplete="on" style="display:flex;flex-direction:column;gap:12px;">
+          ${isReg ? `
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">Full Name *</label>
+              <input id="fk-auth-name" type="text" required minlength="2" placeholder="Enter your full name" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:14px;outline:none;" />
+            </div>
+          ` : ''}
+
+          <div>
+            <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">${identLabel} *</label>
+            <input id="fk-auth-ident" type="${isCustomer || isPartner ? 'tel' : 'text'}" required autocomplete="username" placeholder="${identPlaceholder}" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:14px;outline:none;" />
+          </div>
+
+          ${isReg ? `
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">Email (optional)</label>
+              <input id="fk-auth-email" type="email" autocomplete="email" placeholder="you@example.com" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:14px;outline:none;" />
+            </div>
+          ` : ''}
+
+          <div>
+            <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">Password *</label>
+            <input id="fk-auth-pwd" type="password" required minlength="6" autocomplete="${isReg ? 'new-password' : 'current-password'}" placeholder="${isReg ? 'Minimum 6 characters' : 'Enter your password'}" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:14px;outline:none;" />
+          </div>
+
+          <button id="fk-auth-submit" type="submit" style="margin-top:4px;border:0;border-radius:11px;padding:12px;background:${META.color};color:#fff;font-size:14.5px;font-weight:800;cursor:pointer;">
+            ${isReg ? 'Create Account & Continue' : 'Sign In'}
+          </button>
+        </form>
+
+        <div style="margin-top:14px;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#64748b;">
+          <span>${online ? '🟢 Server connected' : '🔴 Checking server…'}</span>
+          <a href="${ORIGIN}/apps/" style="color:${META.color};font-weight:700;text-decoration:none;">All Apps</a>
+        </div>
+      </div>
+    `;
+
+    if (isCustomer) {
+      document.getElementById('fk-tab-login').onclick = () => { authMode = 'login'; showAuthGate(); };
+      document.getElementById('fk-tab-register').onclick = () => { authMode = 'register'; showAuthGate(); };
+    }
+
+    document.getElementById('fk-auth-form').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const btn = document.getElementById('fk-auth-submit');
+      btn.disabled = true;
+      btn.textContent = isReg ? 'Creating account…' : 'Signing in…';
+      try {
+        const ok = await checkHealth();
+        if (!ok) throw new Error('Backend server is unreachable. Please retry in a moment.');
+        const ident = document.getElementById('fk-auth-ident').value.trim();
+        const password = document.getElementById('fk-auth-pwd').value;
+        let res;
+        if (isCustomer) {
+          if (isReg) {
+            const full_name = document.getElementById('fk-auth-name').value.trim();
+            const email = document.getElementById('fk-auth-email').value.trim() || null;
+            res = await api('POST', '/auth/customer/register', { full_name, phone: ident, password, email }, { noAuth: true });
+          } else {
+            res = await api('POST', '/auth/customer/login', { phone: ident, password }, { noAuth: true });
+          }
+        } else {
+          res = await api('POST', '/auth/login', { identifier: ident, password }, { noAuth: true });
+        }
+        if (!META.allowedRoles.includes(res.user.role)) {
+          throw new Error(`This account (${res.user.role}) cannot access the ${META.title} portal.`);
+        }
+        token = res.access_token;
+        currentUser = res.user;
+        localStorage.setItem(TOKEN_KEY, token);
+        hideAuthGate();
+        await syncNow(false);
+        notify(`Welcome, ${res.user.full_name}!`, 'success');
+      } catch (err) {
+        showAuthGate(err.message || 'Sign in failed.');
+      }
+    };
+  }
+
+  function signOutUser() {
+    token = '';
+    currentUser = null;
+    localStorage.removeItem(TOKEN_KEY);
+    badgeExpanded = false;
+    updateBadge();
+    showAuthGate();
+  }
+
+  async function verifySession() {
+    if (!token) {
+      showAuthGate();
+      return null;
+    }
+    try {
+      const me = await api('GET', '/auth/me');
+      if (!META.allowedRoles.includes(me.role)) {
+        token = '';
+        localStorage.removeItem(TOKEN_KEY);
+        showAuthGate(`Your session (${me.role}) does not match this portal.`);
+        return null;
+      }
+      currentUser = me;
+      hideAuthGate();
+      return me;
+    } catch (_) {
+      token = '';
+      localStorage.removeItem(TOKEN_KEY);
+      showAuthGate('Your session expired. Please sign in again.');
+      return null;
+    }
+  }
+
+  // ---------- Field Mappers ----------
   const fmtTime = (iso) => {
     if (!iso) return '';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return String(iso);
     return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
   };
-  const fmtStamp = (iso) => {
-    if (!iso) return '';
-    return String(iso).replace('T', ' ').slice(0, 16);
-  };
+  const fmtStamp = (iso) => (!iso ? '' : String(iso).replace('T', ' ').slice(0, 16));
   const dayBucket = (iso) => {
     if (!iso) return 'today';
     const d = new Date(iso);
@@ -161,7 +288,7 @@
     return '30d';
   };
 
-  const mapProductForAdmin = (p) => ({
+  const mapProduct = (p, forCustomer = false) => ({
     id: p.id,
     sku: p.sku,
     name: p.name,
@@ -177,25 +304,7 @@
     emoji: p.emoji || '📦',
     tint: p.tint_hex || '#f1f5f9',
     desc: p.description || '',
-    unitsSold: Number(p.units_sold || 0),
-  });
-
-  const mapProductForCustomer = (p) => ({
-    id: p.id,
-    sku: p.sku,
-    name: p.name,
-    category: p.category_name,
-    unit: p.unit,
-    mrp: Number(p.mrp),
-    price: Number(p.selling_price),
-    inStock: Boolean(p.in_stock),
-    isImported: Boolean(p.is_imported),
-    origin: p.country_of_origin || 'India',
-    tax: p.tax_mode || 'Inclusive (GST)',
-    emoji: p.emoji || '📦',
-    tint: p.tint_hex || '#f1f5f9',
-    desc: p.description || '',
-    sold: Number(p.units_sold || 0),
+    ...(forCustomer ? { sold: Number(p.units_sold || 0) } : { unitsSold: Number(p.units_sold || 0) }),
   });
 
   const mapOrderCommon = (o) => {
@@ -259,7 +368,6 @@
       api('GET', '/notifications'),
       api('GET', '/gps/policy'),
     ]);
-
     st.loggedIn = true;
     st.user = {
       id: me.id,
@@ -268,51 +376,23 @@
       email: me.email || '',
       deletionPending: me.status === 'Deletion Requested',
     };
-    st.products = products.map(mapProductForCustomer);
+    st.products = products.map((p) => mapProduct(p, true));
     st.addresses = addresses.map((a) => ({
-      id: a.id,
-      label: a.label,
-      name: a.receiver_name,
+      id: a.id, label: a.label, name: a.receiver_name,
       phone: a.phone.replace(/\D/g, '').slice(-10),
-      line1: a.line1,
-      landmark: a.landmark || '',
-      city: a.city,
-      pin: a.pin,
-      lat: a.lat ? Number(a.lat) : null,
-      lng: a.lng ? Number(a.lng) : null,
-      isDefault: Boolean(a.is_default),
-      serviceable: Boolean(a.is_serviceable),
+      line1: a.line1, landmark: a.landmark || '', city: a.city, pin: a.pin,
+      lat: a.lat ? Number(a.lat) : null, lng: a.lng ? Number(a.lng) : null,
+      isDefault: Boolean(a.is_default), serviceable: Boolean(a.is_serviceable),
     }));
     if (st.addresses.length && !st.addresses.some((a) => a.id === st.selectedAddressId)) {
       st.selectedAddressId = (st.addresses.find((a) => a.isDefault) || st.addresses[0]).id;
     }
-    st.cart = (cart.items || []).map((c) => ({
-      productId: c.product_id,
-      qty: Number(c.qty),
-      snapPrice: Number(c.snap_price),
-    }));
-    st.cartAlerts = (cart.alerts || []).map((a) => ({
-      type: a.type,
-      productId: a.product_id,
-      name: a.product_name,
-      msg: a.message,
-    }));
+    st.cart = (cart.items || []).map((c) => ({ productId: c.product_id, qty: Number(c.qty), snapPrice: Number(c.snap_price) }));
+    st.cartAlerts = (cart.alerts || []).map((a) => ({ type: a.type, productId: a.product_id, name: a.product_name, msg: a.message }));
     st.orders = orders.map(mapOrderCommon);
-    if (st.orders.length && !st.orders.some((o) => o.id === st.selectedOrderId)) {
-      st.selectedOrderId = st.orders[0].id;
-    }
-    st.notifications = notifs.map((n) => ({
-      id: n.id,
-      orderId: n.order_id,
-      title: n.title,
-      body: n.body,
-      text: `${n.title}: ${n.body}`,
-      time: fmtTime(n.created_at),
-      read: Boolean(n.is_read),
-    }));
-    if (st.gpsRbacPolicy) {
-      st.gpsRbacPolicy.customerSeeOnAssigned = Boolean(policy.customer_see_on_assigned);
-    }
+    if (st.orders.length && !st.orders.some((o) => o.id === st.selectedOrderId)) st.selectedOrderId = st.orders[0].id;
+    st.notifications = notifs.map((n) => ({ id: n.id, orderId: n.order_id, title: n.title, body: n.body, text: `${n.title}: ${n.body}`, time: fmtTime(n.created_at), read: Boolean(n.is_read) }));
+    if (st.gpsRbacPolicy) st.gpsRbacPolicy.customerSeeOnAssigned = Boolean(policy.customer_see_on_assigned);
   }
 
   async function syncPartner() {
@@ -328,37 +408,18 @@
     st.loggedIn = true;
     st.activePartnerId = me.id;
     const mappedPartner = {
-      id: me.id,
-      name: me.full_name,
-      phone: me.phone,
+      id: me.id, name: me.full_name, phone: me.phone,
       vehicle: me.vehicle_info || 'Two-Wheeler',
-      active: me.status === 'Active',
-      available: Boolean(me.is_available),
-      pinZones: me.pin_zones || [],
-      totalDelivered: Number(me.lifetime_delivered || 0),
+      active: me.status === 'Active', available: Boolean(me.is_available),
+      pinZones: me.pin_zones || [], totalDelivered: Number(me.lifetime_delivered || 0),
     };
     const pIdx = (st.partners || []).findIndex((p) => p.id === me.id);
     if (pIdx >= 0) st.partners[pIdx] = mappedPartner;
     else if (Array.isArray(st.partners)) st.partners.unshift(mappedPartner);
-
-    const combined = [...queue, ...history].map(mapOrderCommon);
-    st.orders = combined;
-    if (queue.length && !queue.some((o) => o.id === st.selectedOrderId)) {
-      st.selectedOrderId = queue[0].id;
-    }
-    st.shiftLogs = logs.map((l) => ({
-      time: fmtTime(l.created_at),
-      event: l.event_text,
-      available: Boolean(l.is_available),
-    }));
-    st.notifications = notifs.map((n) => ({
-      id: n.id,
-      orderId: n.order_id,
-      title: n.title,
-      text: n.body,
-      time: fmtTime(n.created_at),
-      read: Boolean(n.is_read),
-    }));
+    st.orders = [...queue, ...history].map(mapOrderCommon);
+    if (queue.length && !queue.some((o) => o.id === st.selectedOrderId)) st.selectedOrderId = queue[0].id;
+    st.shiftLogs = logs.map((l) => ({ time: fmtTime(l.created_at), event: l.event_text, available: Boolean(l.is_available) }));
+    st.notifications = notifs.map((n) => ({ id: n.id, orderId: n.order_id, title: n.title, text: n.body, time: fmtTime(n.created_at), read: Boolean(n.is_read) }));
   }
 
   async function syncStaffPortal() {
@@ -376,34 +437,18 @@
       api('GET', '/gps/policy'),
       api('GET', '/gps/fleet'),
     ]);
-
     st.role = isAdmin ? 'ADMIN' : 'MANAGER';
     st.categories = categories.map((c) => c.name);
     window.__fkCategoryMap = Object.fromEntries(categories.map((c) => [c.name, c.id]));
-    st.products = products.map(mapProductForAdmin);
+    st.products = products.map((p) => mapProduct(p, false));
     st.orders = orders.map(mapOrderCommon);
-
     st.customers = customers.map((c) => ({
-      id: c.id,
-      name: c.full_name,
-      phone: c.phone,
-      email: c.email || '',
-      status: c.status,
+      id: c.id, name: c.full_name, phone: c.phone, email: c.email || '', status: c.status,
       totalOrders: st.orders.filter((o) => o.customerId === c.id).length,
-      totalSpend: st.orders
-        .filter((o) => o.customerId === c.id && o.status !== 'Cancelled')
-        .reduce((s, o) => s + o.deliveryFee + o.items.reduce((a, it) => a + it.qty * it.price, 0), 0),
+      totalSpend: st.orders.filter((o) => o.customerId === c.id && o.status !== 'Cancelled').reduce((s, o) => s + o.deliveryFee + o.items.reduce((a, it) => a + it.qty * it.price, 0), 0),
       addresses: [],
     }));
-
-    st.notifications = notifs.map((n) => ({
-      id: n.id,
-      orderId: n.order_id,
-      text: `${n.title} — ${n.body}`,
-      time: fmtTime(n.created_at),
-      read: Boolean(n.is_read),
-    }));
-
+    st.notifications = notifs.map((n) => ({ id: n.id, orderId: n.order_id, text: `${n.title} — ${n.body}`, time: fmtTime(n.created_at), read: Boolean(n.is_read) }));
     if (st.settings) {
       st.settings.storeName = settings.store_name;
       st.settings.storeAddress = settings.store_address;
@@ -420,17 +465,8 @@
       st.settings.grievancePhone = settings.grievance_phone;
       st.settings.serviceablePins = zones.filter((z) => z.is_active).map((z) => z.pin);
     }
-
     if (Array.isArray(st.gpsZones)) {
-      st.gpsZones = zones.map((z) => ({
-        pin: z.pin,
-        label: z.label,
-        lat: z.center_lat,
-        lng: z.center_lng,
-        radiusKm: z.radius_km,
-        active: z.is_active,
-        color: z.color_hex,
-      }));
+      st.gpsZones = zones.map((z) => ({ pin: z.pin, label: z.label, lat: z.center_lat, lng: z.center_lng, radiusKm: z.radius_km, active: z.is_active, color: z.color_hex }));
     }
     if (st.gpsPolicy) {
       st.gpsPolicy.pingIntervalSec = policy.ping_interval_sec;
@@ -440,8 +476,6 @@
       st.gpsPolicy.hideOffDutyRiders = policy.hide_off_duty_riders;
       st.gpsPolicy.adminBreakGlass = policy.admin_break_glass;
     }
-
-    // Update rider availability/telemetry from /gps/fleet
     const fleetMap = Object.fromEntries((fleet.riders || []).map((r) => [r.partner_id, r]));
     if (isAdmin) {
       const [partners, managers, payments, refunds, auditLogs] = await Promise.all([
@@ -451,84 +485,25 @@
         api('GET', '/refunds'),
         api('GET', '/admin/audit-logs'),
       ]);
-      st.partners = partners.map((p) => {
-        const fl = fleetMap[p.id];
-        const activeOrders = st.orders.filter(
-          (o) => o.partnerId === p.id && ['Assigned', 'Out for Delivery'].includes(o.status)
-        ).length;
-        return {
-          id: p.id,
-          name: p.full_name,
-          phone: p.phone,
-          email: p.email || '',
-          vehicle: p.vehicle_info || 'Two-Wheeler',
-          active: p.status === 'Active',
-          available: Boolean(p.is_available),
-          pinZones: p.pin_zones || [],
-          activeOrders,
-          totalDelivered: Number(p.lifetime_delivered || 0),
-          masked: fl ? Boolean(fl.masked) : !p.is_available,
-        };
-      });
-      st.managers = managers.map((m) => ({
-        id: m.id,
-        name: m.full_name,
-        email: m.email || '',
-        phone: m.phone,
-        status: m.status,
+      st.partners = partners.map((p) => ({
+        id: p.id, name: p.full_name, phone: p.phone, email: p.email || '',
+        vehicle: p.vehicle_info || 'Two-Wheeler', active: p.status === 'Active',
+        available: Boolean(p.is_available), pinZones: p.pin_zones || [],
+        activeOrders: st.orders.filter((o) => o.partnerId === p.id && ['Assigned', 'Out for Delivery'].includes(o.status)).length,
+        totalDelivered: Number(p.lifetime_delivered || 0),
+        masked: fleetMap[p.id] ? Boolean(fleetMap[p.id].masked) : !p.is_available,
       }));
-      st.payments = payments.map((p) => ({
-        id: p.id,
-        orderId: p.order_id,
-        method: p.method,
-        gatewayId: p.gateway_payment_id || p.gateway_order_id || '—',
-        amount: Number(p.amount),
-        status: p.status,
-        webhook: p.webhook_verified || 'N/A',
-        codVerified: p.cod_verified,
-      }));
-      st.refunds = refunds.map((r) => ({
-        id: r.id,
-        orderId: r.order_id,
-        customer: r.customer_name,
-        amount: Number(r.amount),
-        type: r.refund_type,
-        reason: r.reason,
-        idemKey: r.idempotency_key,
-        rzpRefundId: r.razorpay_refund_id || '—',
-        status: r.status,
-        updatedAt: fmtStamp(r.updated_at),
-      }));
-      st.auditLogs = auditLogs.map((a) => ({
-        id: a.id,
-        time: fmtStamp(a.created_at),
-        actor: a.actor_name,
-        role: a.actor_role,
-        action: a.action,
-        entity: a.entity,
-        oldVal: a.old_value || '—',
-        newVal: a.new_value || '—',
-        channel: a.channel,
-      }));
+      st.managers = managers.map((m) => ({ id: m.id, name: m.full_name, email: m.email || '', phone: m.phone, status: m.status }));
+      st.payments = payments.map((p) => ({ id: p.id, orderId: p.order_id, method: p.method, gatewayId: p.gateway_payment_id || p.gateway_order_id || '—', amount: Number(p.amount), status: p.status, webhook: p.webhook_verified || 'N/A', codVerified: p.cod_verified }));
+      st.refunds = refunds.map((r) => ({ id: r.id, orderId: r.order_id, customer: r.customer_name, amount: Number(r.amount), type: r.refund_type, reason: r.reason, idemKey: r.idempotency_key, rzpRefundId: r.razorpay_refund_id || '—', status: r.status, updatedAt: fmtStamp(r.updated_at) }));
+      st.auditLogs = auditLogs.map((a) => ({ id: a.id, time: fmtStamp(a.created_at), actor: a.actor_name, role: a.actor_role, action: a.action, entity: a.entity, oldVal: a.old_value || '—', newVal: a.new_value || '—', channel: a.channel }));
     } else {
-      // Manager sees fleet riders without hitting Admin-only CRUD/ledger APIs
-      st.partners = (fleet.riders || []).map((r) => {
-        const activeOrders = st.orders.filter(
-          (o) => o.partnerId === r.partner_id && ['Assigned', 'Out for Delivery'].includes(o.status)
-        ).length;
-        return {
-          id: r.partner_id,
-          name: r.full_name,
-          phone: '',
-          vehicle: r.vehicle_info || 'Two-Wheeler',
-          active: r.status === 'Active',
-          available: Boolean(r.is_available),
-          pinZones: r.pin_zones || [],
-          activeOrders,
-          totalDelivered: 0,
-          masked: Boolean(r.masked),
-        };
-      });
+      st.partners = (fleet.riders || []).map((r) => ({
+        id: r.partner_id, name: r.full_name, phone: '', vehicle: r.vehicle_info || 'Two-Wheeler',
+        active: r.status === 'Active', available: Boolean(r.is_available), pinZones: r.pin_zones || [],
+        activeOrders: st.orders.filter((o) => o.partnerId === r.partner_id && ['Assigned', 'Out for Delivery'].includes(o.status)).length,
+        totalDelivered: 0, masked: Boolean(r.masked),
+      }));
     }
   }
 
@@ -539,17 +514,20 @@
     try {
       const ok = await checkHealth();
       if (!ok) {
-        if (showToast) notify('Backend API offline (http://127.0.0.1:8000). Showing cached demo data.', 'warn');
+        if (!token) showAuthGate('Backend server is unreachable. Please retry.');
+        else if (showToast) notify('Backend API offline. Check connection.', 'warn');
         return;
       }
-      await ensureAuth();
+      const user = await verifySession();
+      if (!user) return;
+
       if (PORTAL === 'customer') await syncCustomer();
       else if (PORTAL === 'partner') await syncPartner();
       else await syncStaffPortal();
 
       lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       safeRender();
-      if (showToast) notify(`Synced live from MySQL (${lastSyncTime})`, 'success');
+      if (showToast) notify(`Synced (${lastSyncTime})`, 'success');
     } catch (err) {
       console.warn('[FreshKart API] Sync failed:', err);
       if (showToast) notify(`Sync error: ${err.message}`, 'error');
@@ -559,85 +537,85 @@
     }
   }
 
-  // ---------- Action Wrappers (Persist Real Changes to MySQL 8.0) ----------
+  // ---------- Action Wrappers ----------
   function wrapCustomerActions() {
-    const origVerifyOtp = window.verifyOtp;
-    window.verifyOtp = async function () {
-      const code = [0, 1, 2, 3, 4, 5].map((i) => (document.getElementById('otp-' + i)?.value || '')).join('');
-      const phone = '+91 ' + String(window.state?.pendingPhone || '9841022334').replace(/\D/g, '').slice(-10);
-      if (!online) return origVerifyOtp && origVerifyOtp();
-      try {
-        await api('POST', '/auth/otp/request', { phone }, { noAuth: true });
-        const res = await api('POST', '/auth/otp/verify', { phone, otp: code }, { noAuth: true });
-        token = res.access_token;
-        currentUser = res.user;
-        localStorage.setItem(TOKEN_KEY, token);
-        await syncCustomer();
-        notify(`Signed in as ${res.user.full_name} (JWT verified)`, 'success');
-        if (typeof window.go === 'function') window.go('home', { clearStack: true });
-      } catch (e) {
-        notify(e.message, 'error');
-      }
-    };
+    const origSignOut = window.go;
+    if (origSignOut) {
+      // Redirect app login/otp routes to the real Phone+Password Auth Gate
+      window.go = function (screen, opts) {
+        if ((screen === 'login' || screen === 'otp') && !token) {
+          showAuthGate();
+          return;
+        }
+        return origSignOut(screen, opts);
+      };
+    }
 
     const origAddToCart = window.addToCart;
     window.addToCart = async function (pid) {
+      if (!token) { showAuthGate(); return; }
       if (origAddToCart) origAddToCart(pid);
-      if (!online || !token) return;
-      try {
-        await api('POST', '/cart/items', { product_id: pid, qty: 1 });
-      } catch (e) {
-        notify(`Cart sync: ${e.message}`, 'error');
-        syncCustomer().then(safeRender);
-      }
+      try { await api('POST', '/cart/items', { product_id: pid, qty: 1 }); }
+      catch (e) { notify(`Cart sync: ${e.message}`, 'error'); syncCustomer().then(safeRender); }
     };
 
     const origUpdateQty = window.updateQty;
     window.updateQty = async function (pid, delta) {
+      if (!token) { showAuthGate(); return; }
       if (origUpdateQty) origUpdateQty(pid, delta);
-      if (!online || !token) return;
       const line = (window.state?.cart || []).find((c) => c.productId === pid);
       const qty = line ? Number(line.qty) : 0;
       try {
         if (qty <= 0) await api('DELETE', `/cart/items/${pid}`);
         else await api('PUT', `/cart/items/${pid}`, { qty });
+      } catch (e) { notify(`Cart sync: ${e.message}`, 'error'); syncCustomer().then(safeRender); }
+    };
+
+    window.removeOOSFromCart = async function () {
+      if (!token) { showAuthGate(); return; }
+      try { await api('POST', '/cart/clear-oos'); await syncCustomer(); safeRender(); } catch (_) {}
+    };
+
+    window.acceptCartPrices = async function () {
+      if (!token) { showAuthGate(); return; }
+      try { await api('POST', '/cart/accept-prices'); await syncCustomer(); safeRender(); } catch (_) {}
+    };
+
+    window.saveAddress = async function () {
+      if (!token) { showAuthGate(); return; }
+      const st = window.state;
+      const label = document.getElementById('ad-label')?.value.trim() || 'Home';
+      const receiver_name = document.getElementById('ad-name')?.value.trim() || st.user?.name || 'Customer';
+      const phone = document.getElementById('ad-phone')?.value.trim() || st.user?.phone || '';
+      const line1 = document.getElementById('ad-line1')?.value.trim() || '';
+      const landmark = document.getElementById('ad-land')?.value.trim() || '';
+      const city = document.getElementById('ad-city')?.value.trim() || 'Chennai';
+      const pin = document.getElementById('ad-pin')?.value.trim() || '';
+      try {
+        const created = await api('POST', '/customers/me/addresses', {
+          label, receiver_name, phone, line1, landmark, city, pin, is_default: true,
+        });
+        await syncCustomer();
+        st.selectedAddressId = created.id;
+        notify('Address saved', 'success');
+        if (typeof window.go === 'function') window.go('addresses');
+        safeRender();
       } catch (e) {
-        notify(`Cart sync: ${e.message}`, 'error');
-        syncCustomer().then(safeRender);
+        notify(e.message, 'error');
       }
     };
 
-    const origRemoveOOS = window.removeOOSFromCart;
-    window.removeOOSFromCart = async function () {
-      if (origRemoveOOS) origRemoveOOS();
-      if (!online || !token) return;
-      try { await api('POST', '/cart/clear-oos'); } catch (_) {}
-    };
-
-    const origAcceptPrices = window.acceptCartPrices;
-    window.acceptCartPrices = async function () {
-      if (origAcceptPrices) origAcceptPrices();
-      if (!online || !token) return;
-      try { await api('POST', '/cart/accept-prices'); } catch (_) {}
-    };
-
-    const origFinalizeOrder = window.finalizeOrder;
     window.finalizeOrder = async function (method) {
-      if (!online || !token) return origFinalizeOrder && origFinalizeOrder(method);
+      if (!token) { showAuthGate(); return; }
       const st = window.state;
       const addr = (st.addresses || []).find((a) => a.id === st.selectedAddressId);
-      if (!addr) { notify('Select a delivery address first.', 'error'); return; }
+      if (!addr) { notify('Add/select a delivery address first.', 'error'); return; }
       try {
         const order = await api('POST', '/orders', {
           address_id: addr.id.startsWith('ADR-') ? addr.id : null,
           address_override: addr.id.startsWith('ADR-') ? null : {
-            label: addr.label,
-            receiver_name: addr.name,
-            phone: addr.phone,
-            line1: addr.line1,
-            landmark: addr.landmark || '',
-            city: addr.city || 'Chennai',
-            pin: addr.pin,
+            label: addr.label, receiver_name: addr.name, phone: addr.phone,
+            line1: addr.line1, landmark: addr.landmark || '', city: addr.city || 'Chennai', pin: addr.pin,
           },
           landmark: addr.landmark || '',
           payment_method: method,
@@ -662,7 +640,7 @@
         st.consentChecked = false;
         st.lastPlacedOrderId = order.id;
         st.selectedOrderId = order.id;
-        notify(`Order ${order.id} saved in MySQL (₹${order.grand_total})`, 'success');
+        notify(`Order ${order.id} placed (₹${order.grand_total})`, 'success');
         broadcastSync('order_created');
         if (typeof window.go === 'function') window.go('confirmation', { clearStack: true });
         safeRender();
@@ -671,171 +649,123 @@
       }
     };
 
-    const origConfirmCancel = window.confirmCancelOrder;
     window.confirmCancelOrder = async function (oid) {
-      if (!online || !token) return origConfirmCancel && origConfirmCancel(oid);
+      if (!token) { showAuthGate(); return; }
       const reason = document.getElementById('can-rsn')?.value || 'Cancelled by customer';
       try {
         await api('POST', `/orders/${oid}/cancel`, { reason });
         if (typeof window.closeSheet === 'function') window.closeSheet();
         await syncCustomer();
-        notify(`Order ${oid} cancelled in MySQL`, 'warn');
+        notify(`Order ${oid} cancelled`, 'warn');
         broadcastSync('order_cancelled');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
   }
 
   function wrapPartnerActions() {
-    const origLogin = window.submitPartnerLogin;
-    window.submitPartnerLogin = async function (e) {
-      if (!online) return origLogin && origLogin(e);
-      if (e && e.preventDefault) e.preventDefault();
-      const ident = document.getElementById('login-id')?.value || document.getElementById('dp-phone')?.value || '';
-      const pwd = document.getElementById('login-pwd')?.value || document.getElementById('dp-pwd')?.value || 'Partner@2026';
-      const fallbackPhone = window.state?.partners?.find((p) => p.id === window.state.loginPickId)?.phone || '+91 98402 11045';
-      try {
-        const res = await api('POST', '/auth/login', { identifier: ident || fallbackPhone, password: pwd }, { noAuth: true });
-        token = res.access_token;
-        currentUser = res.user;
-        localStorage.setItem(TOKEN_KEY, token);
-        await syncPartner();
-        notify(`Signed in as ${res.user.full_name}`, 'success');
-        if (typeof window.go === 'function') window.go('home', { clearStack: true });
-      } catch (err) {
-        window.state.loginError = err.message;
-        notify(err.message, 'error');
-        safeRender();
-      }
-    };
+    window.signOut = signOutUser;
 
-    const origToggleAvail = window.toggleAvailability;
     window.toggleAvailability = async function () {
-      if (!online || !token) return origToggleAvail && origToggleAvail();
+      if (!token) { showAuthGate(); return; }
       const me = (window.state?.partners || []).find((p) => p.id === window.state.activePartnerId);
       const next = !(me && me.available);
       try {
         await api('PATCH', '/delivery/availability', { is_available: next });
         await syncPartner();
-        notify(next ? 'You are Online (MySQL synced)' : 'You are Offline (MySQL synced)', next ? 'success' : 'warn');
+        notify(next ? 'You are Online' : 'You are Offline', next ? 'success' : 'warn');
+        broadcastSync('partner_avail');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origMarkOFD = window.markOutForDelivery;
     window.markOutForDelivery = async function (oid) {
-      if (!online || !token) return origMarkOFD && origMarkOFD(oid);
+      if (!token) { showAuthGate(); return; }
       try {
         await api('POST', `/delivery/orders/${oid}/start`);
         await syncPartner();
         notify(`${oid} marked Out for Delivery`, 'success');
         broadcastSync('order_ofd');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origCompletePrepaid = window.completePrepaidDelivery;
     window.completePrepaidDelivery = async function (oid) {
-      if (!online || !token) return origCompletePrepaid && origCompletePrepaid(oid);
+      if (!token) { showAuthGate(); return; }
       try {
         await api('POST', `/delivery/orders/${oid}/complete`, {
-          cod_collected: false,
-          tendered_amount: 0,
-          cash_confirmed_checkbox: false,
+          cod_collected: false, tendered_amount: 0, cash_confirmed_checkbox: false,
           note: window.state?.deliveryNote || 'Delivered prepaid order',
         });
         await syncPartner();
-        notify(`Prepaid order ${oid} delivered in MySQL`, 'success');
+        notify(`Order ${oid} delivered`, 'success');
+        broadcastSync('order_delivered');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origConfirmCod = window.confirmCodDelivery;
     window.confirmCodDelivery = async function (oid) {
-      if (!online || !token) return origConfirmCod && origConfirmCod(oid);
+      if (!token) { showAuthGate(); return; }
       const tendered = Number(window.state?.codCashReceived || 0);
       const checked = Boolean(window.state?.codCheckConfirmed);
       try {
         await api('POST', `/delivery/orders/${oid}/complete`, {
-          cod_collected: checked,
-          tendered_amount: tendered,
-          cash_confirmed_checkbox: checked,
+          cod_collected: checked, tendered_amount: tendered, cash_confirmed_checkbox: checked,
           note: window.state?.codNote || `COD ₹${tendered} collected`,
         });
         window.state.codCashReceived = '';
         window.state.codCheckConfirmed = false;
         await syncPartner();
-        notify(`COD order ${oid} completed & cash verified in MySQL`, 'success');
+        notify(`COD order ${oid} completed & cash verified`, 'success');
         broadcastSync('order_cod_delivered');
         if (typeof window.go === 'function') window.go('history', { clearStack: true });
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origSubmitIssue = window.submitIssue;
     window.submitIssue = async function (oid) {
-      if (!online || !token) return origSubmitIssue && origSubmitIssue(oid);
+      if (!token) { showAuthGate(); return; }
       const issueType = document.getElementById('iss-type')?.value || 'Delivery Issue';
       const details = document.getElementById('iss-note')?.value || 'Reported from partner portal';
       try {
         await api('POST', `/delivery/orders/${oid}/issue`, { issue_type: issueType, details });
         if (typeof window.closeSheet === 'function') window.closeSheet();
-        notify(`Issue reported to managers for ${oid}`, 'warn');
+        notify(`Issue reported for ${oid}`, 'warn');
         await syncPartner();
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
   }
 
   function wrapStaffActions() {
-    const origToggleStock = window.toggleStock;
     window.toggleStock = async function (id) {
-      if (!online || !token) return origToggleStock && origToggleStock(id);
+      if (!token) { showAuthGate(); return; }
       const p = (window.state?.products || []).find((x) => x.id === id);
       if (!p) return;
       try {
         await api('PATCH', `/catalog/products/${id}/stock`, { in_stock: !p.inStock });
         await syncStaffPortal();
-        notify(`${p.name} stock updated in MySQL`, 'success');
+        notify(`${p.name} stock updated`, 'success');
         broadcastSync('stock_updated');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origBulkStock = window.bulkStock;
     window.bulkStock = async function (val) {
-      if (!online || !token) return origBulkStock && origBulkStock(val);
+      if (!token) { showAuthGate(); return; }
       const checked = Array.from(document.querySelectorAll('.inv-chk:checked')).map((el) => el.value);
       const targetIds = checked.length ? checked : (window.state?.products || []).map((p) => p.id);
       try {
-        await api('POST', '/catalog/products/bulk-stock', {
-          items: targetIds.map((pid) => ({ product_id: pid, in_stock: Boolean(val) })),
-        });
+        await api('POST', '/catalog/products/bulk-stock', { items: targetIds.map((pid) => ({ product_id: pid, in_stock: Boolean(val) })) });
         await syncStaffPortal();
         notify(`Bulk stock updated (${targetIds.length} SKUs)`, 'success');
+        broadcastSync('stock_updated');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origSaveProduct = window.saveProduct;
     window.saveProduct = async function (id) {
-      if (!online || !token) return origSaveProduct && origSaveProduct(id);
+      if (!token) { showAuthGate(); return; }
       const catName = document.getElementById('pf-cat')?.value;
       const catId = (window.__fkCategoryMap && window.__fkCategoryMap[catName]) || 1;
       const payload = {
@@ -855,122 +785,142 @@
         else await api('POST', '/catalog/products', payload);
         if (typeof window.closeModal === 'function') window.closeModal();
         await syncStaffPortal();
-        notify(`Product ${payload.name} saved in MySQL`, 'success');
+        notify(`Product ${payload.name} saved`, 'success');
+        broadcastSync('product_saved');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origTransition = window.transitionOrder;
     window.transitionOrder = async function (orderId, newStatus) {
-      if (!online || !token) return origTransition && origTransition(orderId, newStatus);
+      if (!token) { showAuthGate(); return; }
       try {
         await api('PATCH', `/orders/${orderId}/status`, { status: newStatus });
         await syncStaffPortal();
-        notify(`${orderId} → ${newStatus} saved in MySQL`, 'success');
+        notify(`${orderId} → ${newStatus}`, 'success');
         broadcastSync('order_status');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origConfirmCancel = window.confirmCancel;
     window.confirmCancel = async function (orderId) {
-      if (!online || !token) return origConfirmCancel && origConfirmCancel(orderId);
+      if (!token) { showAuthGate(); return; }
       const reason = document.getElementById('can-reason')?.value || 'Cancelled by staff';
       const note = document.getElementById('can-note')?.value || '';
       try {
         await api('POST', `/orders/${orderId}/cancel`, { reason: note ? `${reason} — ${note}` : reason });
         if (typeof window.closeModal === 'function') window.closeModal();
         await syncStaffPortal();
-        notify(`${orderId} cancelled in MySQL`, 'warn');
+        notify(`${orderId} cancelled`, 'warn');
+        broadcastSync('order_cancelled');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origAssign = window.assignPartner;
     window.assignPartner = async function (orderId, partnerId) {
-      if (!online || !token) return origAssign && origAssign(orderId, partnerId);
+      if (!token) { showAuthGate(); return; }
       try {
         await api('POST', `/orders/${orderId}/assign`, { partner_id: partnerId });
         await syncStaffPortal();
-        notify(`Assigned ${orderId} → ${partnerId} in MySQL`, 'success');
+        notify(`Assigned ${orderId} → ${partnerId}`, 'success');
         broadcastSync('order_assigned');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origRetryRefund = window.retryRefund;
     window.retryRefund = async function (id) {
-      if (!online || !token) return origRetryRefund && origRetryRefund(id);
+      if (!token) { showAuthGate(); return; }
       try {
         const res = await api('POST', `/refunds/${id}/retry`);
         await syncStaffPortal();
-        notify(`Refund ${id}: ${res.status} (idempotent key preserved)`, 'success');
+        notify(`Refund ${id}: ${res.status}`, 'success');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origToggleZone = window.toggleGpsZone;
     window.toggleGpsZone = async function (pin) {
-      if (!online || !token) return origToggleZone && origToggleZone(pin);
+      if (!token) { showAuthGate(); return; }
       const z = (window.state?.gpsZones || []).find((x) => x.pin === pin);
       try {
         await api('PUT', `/gps/zones/${pin}`, { is_active: !(z && z.active) });
         await syncStaffPortal();
-        notify(`GPS zone ${pin} updated in MySQL`, 'success');
+        notify(`GPS zone ${pin} updated`, 'success');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origUpdateRadius = window.updateGpsZoneRadius;
     window.updateGpsZoneRadius = async function (pin, val) {
-      if (!online || !token) return origUpdateRadius && origUpdateRadius(pin, val);
+      if (!token) { showAuthGate(); return; }
       try {
         await api('PUT', `/gps/zones/${pin}`, { radius_km: Number(val) });
         await syncStaffPortal();
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origBreakGlass = window.toggleOffDutyBreakGlass;
     window.toggleOffDutyBreakGlass = async function () {
-      if (!online || !token) return origBreakGlass && origBreakGlass();
+      if (!token) { showAuthGate(); return; }
       const next = !(window.state?.gpsPolicy?.adminBreakGlass);
       try {
-        await api('POST', '/gps/break-glass', {
-          enabled: next,
-          reason: next ? 'Emergency dispatch check from Admin portal' : 'Closing emergency visibility window',
-        });
+        await api('POST', '/gps/break-glass', { enabled: next, reason: next ? 'Emergency dispatch check' : 'Closing emergency visibility' });
         await syncStaffPortal();
-        notify(`Break-glass ${next ? 'ENABLED' : 'DISABLED'} (audit logged)`, 'warn');
+        notify(`Break-glass ${next ? 'ENABLED' : 'DISABLED'}`, 'warn');
         safeRender();
-      } catch (e) {
-        notify(e.message, 'error');
-      }
+      } catch (e) { notify(e.message, 'error'); }
     };
 
-    const origMarkAllRead = window.markAllNotifsRead;
     window.markAllNotifsRead = async function () {
-      if (origMarkAllRead) origMarkAllRead();
-      if (!online || !token) return;
-      try { await api('POST', '/notifications/read-all'); } catch (_) {}
+      if (!token) return;
+      try { await api('POST', '/notifications/read-all'); await syncStaffPortal(); safeRender(); } catch (_) {}
+    };
+
+    window.savePartner = async function (id) {
+      if (!token) { showAuthGate(); return; }
+      const payload = {
+        full_name: document.getElementById('dp-name')?.value.trim(),
+        phone: document.getElementById('dp-phone')?.value.trim(),
+        vehicle_info: document.getElementById('dp-veh')?.value.trim() || 'Two-Wheeler',
+        pin_zones: (document.getElementById('dp-zones')?.value || '600040').split(',').map((s) => s.trim()).filter(Boolean),
+        status: document.getElementById('dp-active')?.checked === false ? 'Deactivated' : 'Active',
+      };
+      try {
+        if (id) await api('PUT', `/admin/partners/${id}`, payload);
+        else await api('POST', '/admin/partners', payload);
+        if (typeof window.closeModal === 'function') window.closeModal();
+        await syncStaffPortal();
+        notify(`Partner ${payload.full_name} saved`, 'success');
+        safeRender();
+      } catch (e) { notify(e.message, 'error'); }
+    };
+
+    window.saveManager = async function (id) {
+      if (!token) { showAuthGate(); return; }
+      const payload = {
+        full_name: document.getElementById('mg-name')?.value.trim(),
+        email: document.getElementById('mg-email')?.value.trim(),
+        phone: document.getElementById('mg-phone')?.value.trim(),
+        status: document.getElementById('mg-active')?.checked === false ? 'Inactive' : 'Active',
+      };
+      try {
+        if (id) await api('PUT', `/admin/managers/${id}`, payload);
+        else await api('POST', '/admin/managers', payload);
+        if (typeof window.closeModal === 'function') window.closeModal();
+        await syncStaffPortal();
+        notify(`Manager ${payload.full_name} saved`, 'success');
+        safeRender();
+      } catch (e) { notify(e.message, 'error'); }
+    };
+
+    window.changePwd = async function () {
+      const cur = document.getElementById('pwd-cur')?.value || '';
+      const nxt = document.getElementById('pwd-new')?.value || '';
+      try {
+        await api('POST', '/auth/change-password', { current_password: cur, new_password: nxt });
+        notify('Password updated successfully!', 'success');
+      } catch (e) { notify(e.message, 'error'); }
     };
   }
 
-  // ---------- Floating Live API Status Pill ----------
+  // ---------- Compact Live Status Pill ----------
   function mountBadge() {
     if (document.getElementById('fk-api-pill')) return;
     const el = document.createElement('div');
@@ -981,7 +931,7 @@
       'font-size:11.5px', 'line-height:1.3', 'color:#0f172a',
       'background:rgba(255,255,255,0.96)', 'border:1px solid #cbd5e1',
       'border-radius:10px', 'box-shadow:0 6px 20px rgba(15,23,42,0.14)',
-      'padding:6px 10px', 'max-width:300px', 'backdrop-filter:blur(6px)',
+      'padding:6px 10px', 'max-width:290px', 'backdrop-filter:blur(6px)',
     ].join(';');
     document.body.appendChild(el);
     updateBadge();
@@ -991,35 +941,30 @@
     const el = document.getElementById('fk-api-pill');
     if (!el) return;
     const dotColor = online ? '#16a34a' : '#dc2626';
-    const statusLabel = syncing
-      ? 'Syncing...'
-      : online
-        ? `Live MySQL (${currentUser ? currentUser.id : PORTAL.toUpperCase()})`
-        : 'API Offline (Demo Mode)';
+    const label = syncing ? 'Syncing…' : online ? (currentUser ? currentUser.id : 'Live') : 'Offline';
     el.innerHTML = `
-      <div style="display:flex;align-items:center;gap:7px;">
-        <span style="width:8px;height:8px;border-radius:50%;background:${dotColor};display:inline-block;flex-shrink:0;"></span>
-        <strong style="font-weight:700;cursor:pointer;" id="fk-pill-toggle">${statusLabel}</strong>
-        <button id="fk-pill-sync" style="margin-left:auto;border:1px solid #cbd5e1;background:#f8fafc;border-radius:6px;padding:2px 7px;font-size:10.5px;cursor:pointer;">Sync</button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span style="width:7px;height:7px;border-radius:50%;background:${dotColor};display:inline-block;flex-shrink:0;"></span>
+        <strong style="font-weight:700;cursor:pointer;" id="fk-pill-toggle">${label}</strong>
+        <button id="fk-pill-sync" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:6px;padding:1px 6px;font-size:10px;cursor:pointer;">Sync</button>
       </div>
       ${badgeExpanded ? `
         <div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;color:#475569;font-size:10.5px;">
-          <div>Portal: <b>${PORTAL}</b> · Role: <b>${currentUser?.role || '—'}</b></div>
-          <div>API: <code>${API_BASE}</code></div>
+          <div>User: <b>${currentUser?.full_name || '—'}</b> (${currentUser?.role || 'signed out'})</div>
           <div>Last sync: <b>${lastSyncTime || 'pending'}</b></div>
-          <div style="margin-top:5px;display:flex;gap:6px;">
-            <a href="${ORIGIN}/apps/" style="color:#15803d;text-decoration:none;font-weight:600;">All 4 Apps</a>
-            <span>·</span>
-            <a href="${ORIGIN}/docs" target="_blank" style="color:#2563eb;text-decoration:none;font-weight:600;">Swagger</a>
+          <div style="margin-top:6px;display:flex;gap:8px;align-items:center;">
+            <a href="${ORIGIN}/apps/" style="color:#15803d;text-decoration:none;font-weight:700;">All Apps</a>
+            ${token ? '<button id="fk-pill-logout" style="margin-left:auto;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer;">Sign Out</button>' : ''}
           </div>
         </div>` : ''}
     `;
     document.getElementById('fk-pill-toggle').onclick = () => { badgeExpanded = !badgeExpanded; updateBadge(); };
     document.getElementById('fk-pill-sync').onclick = () => syncNow(true);
+    const outBtn = document.getElementById('fk-pill-logout');
+    if (outBtn) outBtn.onclick = signOutUser;
   }
 
-  // ---------- Boot ----------
-  window.FK_API = { api, syncNow, checkHealth, portal: PORTAL, apiBase: API_BASE };
+  window.FK_API = { api, syncNow, checkHealth, signOut: signOutUser, portal: PORTAL, apiBase: API_BASE };
 
   function boot() {
     mountBadge();
@@ -1027,9 +972,11 @@
     else if (PORTAL === 'partner') wrapPartnerActions();
     else wrapStaffActions();
 
+    // Immediately show Auth Gate if no JWT saved (zero auto-login!)
+    if (!token) showAuthGate();
     syncNow(false);
-    autoSyncTimer = setInterval(() => {
-      if (online && document.visibilityState === 'visible') syncNow(false);
+    setInterval(() => {
+      if (online && token && document.visibilityState === 'visible') syncNow(false);
     }, 12000);
   }
 

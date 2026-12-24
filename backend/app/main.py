@@ -67,5 +67,20 @@ app.include_router(health_router)
 app.include_router(api_v1_router, prefix=settings.API_V1_PREFIX)
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
+
+
+@app.middleware("http")
+async def pwa_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.endswith("/sw.js"):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Service-Worker-Allowed"] = "/apps/"
+    elif path.endswith(".json") and "manifest-" in path:
+        response.headers["Content-Type"] = "application/manifest+json; charset=utf-8"
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 if FRONTEND_DIR.exists():
     app.mount("/apps", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="apps")

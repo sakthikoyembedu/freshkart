@@ -36,8 +36,8 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 720
 
-    # OTP
-    DEV_MOCK_OTP: bool = True
+    # Auth / OTP (disabled by default in production — customers use Phone + Password)
+    DEV_MOCK_OTP: bool = False
     OTP_EXPIRE_MINUTES: int = 5
     OTP_MAX_ATTEMPTS: int = 5
     OTP_PEPPER: str = "freshkart-otp-salt-pepper-2026"
@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: str = (
         "http://127.0.0.1:5500,http://localhost:5500,"
-        "http://127.0.0.1:8000,http://localhost:8000,null"
+        "http://127.0.0.1:8000,http://localhost:8000"
     )
 
     @property

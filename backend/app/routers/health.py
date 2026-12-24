@@ -29,5 +29,6 @@ def health_check(db: Session = Depends(get_db)) -> dict:
         "database": "connected" if db_ok else "error",
         "db_name": settings.MYSQL_DB,
         "dev_mock_otp": settings.DEV_MOCK_OTP,
+        "auth_mode": "phone_password",
         "razorpay_mode": "live_test" if settings.razorpay_live_configured else "local_mock",
     }

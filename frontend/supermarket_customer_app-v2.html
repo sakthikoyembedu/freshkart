@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>FreshKart Customer App v2 — Mobile Layout + Live GPS & RBAC (17 Screens)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>FreshKart — Fresh Groceries Delivered</title>
+  <link rel="manifest" href="/apps/manifest-customer.json" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FreshKart" />
+  <link rel="apple-touch-icon" href="/apps/icons/customer-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/apps/icons/customer-192.png" />
   <style>
     :root {
       --desk-bg: #e7eef0;
@@ -2800,6 +2808,7 @@
   render();
 })();
 </script>
-<script src="fk_api_bridge.js?v=4" data-fk-portal="customer"></script>
+<script src="fk_api_bridge.js?v=5" data-fk-portal="customer"></script>
+<script src="pwa_mobile.js?v=1" data-pwa-app="customer"></script>
 </body>
 </html>
