@@ -49,6 +49,8 @@
   let badgeExpanded = false;
   let authMode = 'login'; // 'login' | 'register' (customer only)
   let pendingCartOps = 0;
+  let geoWatchId = null;
+  let lastGpsSentAt = 0;
   const syncChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('freshkart_live_sync') : null;
   const broadcastSync = (reason = 'update') => {
     try { if (syncChannel) syncChannel.postMessage({ portal: PORTAL, reason, ts: Date.now() }); } catch (_) {}
@@ -239,7 +241,58 @@
     };
   }
 
+  function stopPartnerGeoWatch() {
+    if (geoWatchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(geoWatchId);
+      geoWatchId = null;
+    }
+  }
+
+  function updatePartnerGeoWatch() {
+    if (PORTAL !== 'partner' || !token || !navigator.geolocation) {
+      stopPartnerGeoWatch();
+      return;
+    }
+    const st = window.state;
+    const me = (st?.partners || []).find((p) => p.id === st?.activePartnerId);
+    const activeOfd = (st?.orders || []).find((o) => o.status === 'Out for Delivery');
+    const shouldBroadcast = Boolean((me && me.available) || activeOfd);
+    if (!shouldBroadcast) {
+      stopPartnerGeoWatch();
+      return;
+    }
+    if (geoWatchId !== null) return;
+    geoWatchId = navigator.geolocation.watchPosition(
+      async (pos) => {
+        const now = Date.now();
+        if (now - lastGpsSentAt < 5000) return;
+        lastGpsSentAt = now;
+        const speedKmph = pos.coords.speed != null && pos.coords.speed >= 0
+          ? Number((pos.coords.speed * 3.6).toFixed(1))
+          : 0;
+        const curOfd = (window.state?.orders || []).find((o) => o.status === 'Out for Delivery');
+        try {
+          await api('POST', '/delivery/gps', {
+            order_id: curOfd ? curOfd.id : null,
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+            speed_kmph: speedKmph,
+            accuracy_m: Number((pos.coords.accuracy || 10).toFixed(1)),
+            heading_deg: pos.coords.heading != null && !Number.isNaN(pos.coords.heading) ? Number(pos.coords.heading.toFixed(1)) : 0,
+            battery_pct: 100,
+            signal_label: 'Live GPS',
+          });
+        } catch (_) {}
+      },
+      (err) => {
+        console.warn('[FreshKart GPS] Geolocation unavailable:', err.message);
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+    );
+  }
+
   function signOutUser() {
+    stopPartnerGeoWatch();
     token = '';
     currentUser = null;
     localStorage.removeItem(TOKEN_KEY);
@@ -562,8 +615,11 @@
       if (!user) return;
 
       if (PORTAL === 'customer') await syncCustomer();
-      else if (PORTAL === 'partner') await syncPartner();
-      else await syncStaffPortal();
+      else if (PORTAL === 'partner') {
+        await syncPartner();
+        updatePartnerGeoWatch();
+      } else await syncStaffPortal();
+      if (window.state) window.state.gpsSimPlaying = false;
 
       lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       safeRender();
@@ -763,6 +819,31 @@
       } catch (err) {
         notify(err.message, 'error');
       }
+    };
+
+    window.grantCustomerLoc = function (scope = 'fine') {
+      const st = window.state;
+      if (typeof window.closeSheet === 'function') window.closeSheet();
+      if (!navigator.geolocation) {
+        notify('GPS not supported on this browser. Enter address manually.', 'warn');
+        return;
+      }
+      notify('Requesting real device GPS…', 'normal');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          st.locPermission = { granted: true, scope, disclosed: true };
+          st.mapPickPin = {
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+          };
+          notify(`GPS captured: ${st.mapPickPin.lat}, ${st.mapPickPin.lng}`, 'success');
+          safeRender();
+        },
+        (err) => {
+          notify(`Location permission denied: ${err.message}`, 'warn');
+        },
+        { enableHighAccuracy: scope === 'fine', timeout: 12000, maximumAge: 0 }
+      );
     };
 
     window.reorder = async function (oid) {
@@ -1096,6 +1177,101 @@
       try {
         await api('POST', '/auth/change-password', { current_password: cur, new_password: nxt });
         notify('Password updated successfully!', 'success');
+      } catch (e) { notify(e.message, 'error'); }
+    };
+
+    window.togglePartnerActive = async function (id) {
+      if (!token) { showAuthGate(); return; }
+      const p = (window.state?.partners || []).find((x) => x.id === id);
+      if (!p) return;
+      try {
+        await api('PUT', `/admin/partners/${id}`, { status: p.active ? 'Deactivated' : 'Active' });
+        await syncStaffPortal();
+        notify(`Partner ${p.name} ${p.active ? 'deactivated' : 'activated'}`, 'success');
+        safeRender();
+      } catch (e) { notify(e.message, 'error'); }
+    };
+
+    window.toggleManager = async function (id) {
+      if (!token) { showAuthGate(); return; }
+      const m = (window.state?.managers || []).find((x) => x.id === id);
+      if (!m) return;
+      const next = m.status === 'Active' ? 'Inactive' : 'Active';
+      try {
+        await api('PUT', `/admin/managers/${id}`, { status: next });
+        await syncStaffPortal();
+        notify(`Manager ${m.name} set to ${next}`, 'success');
+        safeRender();
+      } catch (e) { notify(e.message, 'error'); }
+    };
+
+    window.submitManualRefund = async function () {
+      if (!token) { showAuthGate(); return; }
+      const order_id = document.getElementById('rf-ord')?.value || '';
+      const amount = Number(document.getElementById('rf-amt')?.value || 0);
+      const refund_type = document.getElementById('rf-type')?.value || 'Full';
+      const reason = document.getElementById('rf-rsn')?.value.trim() || 'Manual admin refund';
+      try {
+        await api('POST', '/refunds', { order_id, amount, refund_type, reason });
+        if (typeof window.closeModal === 'function') window.closeModal();
+        await syncStaffPortal();
+        notify(`Refund processed for ${order_id}`, 'success');
+        safeRender();
+      } catch (e) { notify(e.message, 'error'); }
+    };
+
+    window.saveStoreSettings = async function () {
+      if (!token) { showAuthGate(); return; }
+      const payload = {
+        store_name: document.getElementById('set-name')?.value.trim() || undefined,
+        store_address: document.getElementById('set-addr')?.value.trim() || undefined,
+        flat_delivery_fee: document.getElementById('set-fee') ? Number(document.getElementById('set-fee').value) : undefined,
+        min_order_value: document.getElementById('set-min') ? Number(document.getElementById('set-min').value) : undefined,
+        cancellation_cutoff: document.getElementById('set-cut')?.value || undefined,
+        max_orders_per_partner: document.getElementById('set-max') ? Number(document.getElementById('set-max').value) : undefined,
+        store_hours: document.getElementById('set-hours')?.value.trim() || undefined,
+      };
+      Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
+      try {
+        await api('PUT', '/admin/settings', payload);
+        await syncStaffPortal();
+        notify('Store settings saved', 'success');
+        safeRender();
+      } catch (e) { notify(e.message, 'error'); }
+    };
+
+    window.saveComplianceSettings = async function () {
+      if (!token) { showAuthGate(); return; }
+      const payload = {
+        fssai_license: document.getElementById('cmp-fssai')?.value.trim() || undefined,
+        grievance_officer: document.getElementById('cmp-go')?.value.trim() || undefined,
+        grievance_email: document.getElementById('cmp-email')?.value.trim() || undefined,
+        grievance_phone: document.getElementById('cmp-phone')?.value.trim() || undefined,
+      };
+      Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
+      try {
+        await api('PUT', '/admin/settings', payload);
+        await syncStaffPortal();
+        notify('Compliance settings saved', 'success');
+        safeRender();
+      } catch (e) { notify(e.message, 'error'); }
+    };
+
+    window.toggleGpsPolicy = async function (key) {
+      if (!token) { showAuthGate(); return; }
+      const keyMap = {
+        customerSeeOnAssigned: 'customer_see_on_assigned',
+        managerSeeActiveTrail: 'manager_see_active_trail',
+        hideOffDutyRiders: 'hide_off_duty_riders',
+      };
+      const apiKey = keyMap[key];
+      if (!apiKey) return;
+      const next = !(window.state?.gpsPolicy && window.state.gpsPolicy[key]);
+      try {
+        await api('PUT', '/gps/policy', { [apiKey]: next });
+        await syncStaffPortal();
+        notify(`GPS policy updated`, 'success');
+        safeRender();
       } catch (e) { notify(e.message, 'error'); }
     };
   }

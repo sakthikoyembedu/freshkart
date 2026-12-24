@@ -162,13 +162,14 @@ def create_order_checkout(db: Session, customer: User, payload: OrderCreatePaylo
             detail="Provide address_id or address_override.",
         )
 
-    # Enforce active serviceable PIN zone
-    zone = db.get(GpsZone, pin)
-    if zone is None or not zone.is_active:
+    # Validate 6-digit PIN format; all locations are serviceable (no geofence restriction)
+    try:
+        pin = validate_pin(pin)
+    except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"PIN {pin} is outside FreshKart active serviceable delivery zones.",
-        )
+            detail=str(exc),
+        ) from exc
 
     # Build item requests (from explicit payload OR customer cart)
     requested: list[tuple[str, int]] = []

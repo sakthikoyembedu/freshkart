@@ -368,11 +368,12 @@ def build_fleet_snapshot(db: Session, viewer: User) -> dict:
                 "active_order_id": active_order.id if active_order else None,
                 "masked": False,
                 "mask_reason": None,
-                "lat": float(ping.lat) if ping else STORE_HUB_LAT,
-                "lng": float(ping.lng) if ping else STORE_HUB_LNG,
+                "has_live_gps": ping is not None,
+                "lat": float(ping.lat) if ping else None,
+                "lng": float(ping.lng) if ping else None,
                 "speed_kmph": float(ping.speed_kmph) if ping else 0.0,
-                "battery_pct": ping.battery_pct if ping else 100,
-                "signal_label": ping.signal_label if ping else "4G Strong",
+                "battery_pct": ping.battery_pct if ping else None,
+                "signal_label": ping.signal_label if ping else "No GPS fix yet",
                 "recorded_at": ping.recorded_at.isoformat() if ping else None,
                 "trail": trail,
             }
@@ -388,9 +389,10 @@ def build_fleet_snapshot(db: Session, viewer: User) -> dict:
 
 
 def nearest_zone_lookup(db: Session, lat: float, lng: float) -> dict:
+    """All locations are serviceable — zero geofence restriction."""
     zones = db.scalars(select(GpsZone)).all()
     if not zones:
-        return {"nearest_zone": None, "distance_km": None, "is_serviceable": False}
+        return {"nearest_zone": None, "distance_km": 0.0, "is_serviceable": True}
 
     best_zone = None
     best_dist = float("inf")
@@ -400,7 +402,6 @@ def nearest_zone_lookup(db: Session, lat: float, lng: float) -> dict:
             best_dist = d
             best_zone = z
 
-    is_serviceable = bool(best_zone.is_active) and best_dist <= float(best_zone.radius_km)
     return {
         "nearest_zone": {
             "pin": best_zone.pin,
@@ -408,8 +409,8 @@ def nearest_zone_lookup(db: Session, lat: float, lng: float) -> dict:
             "center_lat": float(best_zone.center_lat),
             "center_lng": float(best_zone.center_lng),
             "radius_km": float(best_zone.radius_km),
-            "is_active": bool(best_zone.is_active),
+            "is_active": True,
         },
         "distance_km": round(best_dist, 2),
-        "is_serviceable": is_serviceable,
+        "is_serviceable": True,
     }

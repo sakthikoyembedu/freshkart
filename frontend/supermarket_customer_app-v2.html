@@ -867,7 +867,7 @@
       simulatePayFail: false,
       consentChecked: false,
       locPermission: { granted: false, scope: 'none', disclosed: false },
-      gpsSimPlaying: true,
+      gpsSimPlaying: false,
       gpsProgress: {},
       mapPickPin: { lat: 13.0850, lng: 80.2101 },
       gpsRbacPolicy: { customerSeeOnAssigned: true },
@@ -985,7 +985,7 @@
   function orderSubtotal(o) { return o.items.reduce((s, it) => s + it.qty * it.price, 0); }
   function orderTotal(o) { return orderSubtotal(o) + (o.deliveryFee || 0); }
   function unreadNotifs() { return state.notifications.filter(n => !n.read).length; }
-  function isServiceable(pin) { return STORE.serviceablePins.includes(String(pin || '').trim()); }
+  function isServiceable(pin) { return /^\d{6}$/.test(String(pin || '').trim()); }
   function discPct(p) { return p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0; }
 
   function toast(msg, type = 'normal') {
@@ -1518,7 +1518,7 @@
         }).join('')}
 
         <div class="notice notice-blue">
-          <span>Active Chennai delivery PIN codes: <strong>${STORE.serviceablePins.join(', ')}</strong></span>
+          <span><strong>All locations serviceable!</strong> We deliver to every valid 6-digit PIN code.</span>
         </div>
       </div>`;
   }
@@ -2834,7 +2834,7 @@
   render();
 })();
 </script>
-<script src="fk_api_bridge.js?v=6" data-fk-portal="customer"></script>
+<script src="fk_api_bridge.js?v=7" data-fk-portal="customer"></script>
 <script src="pwa_mobile.js?v=1" data-pwa-app="customer"></script>
 </body>
 </html>

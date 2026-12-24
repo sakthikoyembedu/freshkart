@@ -25,7 +25,6 @@ router = APIRouter(prefix="/customers", tags=["Customers"])
 
 
 def _serialize_address(db: Session, addr: Address) -> AddressResponse:
-    zone = db.get(GpsZone, addr.pin)
     return AddressResponse(
         id=addr.id,
         user_id=addr.user_id,
@@ -40,7 +39,7 @@ def _serialize_address(db: Session, addr: Address) -> AddressResponse:
         lng=addr.lng,
         location_scope=addr.location_scope,
         is_default=bool(addr.is_default),
-        is_serviceable=bool(zone and zone.is_active),
+        is_serviceable=True,
     )
 
 
