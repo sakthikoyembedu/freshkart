@@ -1,5 +1,5 @@
 /* FreshKart PWA Service Worker — App Shell Cache + Live Network-Only APIs */
-const CACHE_NAME = 'freshkart-pwa-v5';
+const CACHE_NAME = 'freshkart-pwa-v6';
 
 const APP_SHELL = [
   '/apps/supermarket_customer_app-v2.html',
