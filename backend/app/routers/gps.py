@@ -85,14 +85,18 @@ def get_order_tracking(
 
     ping = latest_ping_for_partner(db, order.partner_id) if order.partner_id else None
     partner = db.get(User, order.partner_id) if order.partner_id else None
-    route = get_corridor_route(order.pin, alt=False)
     dest = order.address_snapshot_json or {}
-    dest_lat = float(dest.get("lat") if dest.get("lat") is not None else route["points"][-1][0])
-    dest_lng = float(dest.get("lng") if dest.get("lng") is not None else route["points"][-1][1])
-    cur_lat = float(ping.lat) if ping else route["points"][0][0]
-    cur_lng = float(ping.lng) if ping else route["points"][0][1]
-    remaining_km = round(haversine_km(cur_lat, cur_lng, dest_lat, dest_lng), 2)
-    eta_mins = max(1, int(round((remaining_km / 22.0) * 60))) if remaining_km > 0.1 else 0
+    dest_lat = float(dest["lat"]) if dest.get("lat") is not None else None
+    dest_lng = float(dest["lng"]) if dest.get("lng") is not None else None
+    cur_lat = float(ping.lat) if ping is not None else None
+    cur_lng = float(ping.lng) if ping is not None else None
+
+    if cur_lat is not None and cur_lng is not None and dest_lat is not None and dest_lng is not None:
+        remaining_km = round(haversine_km(cur_lat, cur_lng, dest_lat, dest_lng), 2)
+        eta_mins = max(1, int(round((remaining_km / 22.0) * 60))) if remaining_km > 0.1 else 0
+    else:
+        remaining_km = None
+        eta_mins = None
 
     include_trail = (
         current_user.role == UserRole.ADMIN.value
@@ -103,17 +107,18 @@ def get_order_tracking(
         "order_id": order.id,
         "status": order.status,
         "allowed": True,
+        "has_live_gps": ping is not None,
         "partner_name": partner.full_name if partner else None,
         "vehicle_info": partner.vehicle_info if partner else None,
         "current_lat": cur_lat,
         "current_lng": cur_lng,
+        "speed_kmph": float(ping.speed_kmph) if ping is not None else None,
+        "accuracy_m": float(ping.accuracy_m) if ping is not None else None,
+        "recorded_at": ping.recorded_at.isoformat() if ping is not None else None,
         "destination_lat": dest_lat,
         "destination_lng": dest_lng,
-        "hub_lat": STORE_HUB_LAT,
-        "hub_lng": STORE_HUB_LNG,
         "remaining_km": remaining_km,
         "eta_mins": eta_mins,
-        "route_points": route["points"],
         "breadcrumbs": order_route_breadcrumbs(db, order.id) if include_trail else [],
     }
 
