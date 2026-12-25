@@ -1,10 +1,13 @@
 /* FreshKart PWA Service Worker — App Shell Cache + Live Network-Only APIs */
-const CACHE_NAME = 'freshkart-pwa-v4';
+const CACHE_NAME = 'freshkart-pwa-v5';
 
 const APP_SHELL = [
   '/apps/supermarket_customer_app-v2.html',
   '/apps/supermarket_delivery_partner_app-v3.html',
   '/apps/fk_api_bridge.js',
+  '/apps/zepto_theme.css',
+  '/apps/zepto_ui.js',
+  '/apps/images/banner-produce.jpg',
   '/apps/pwa_mobile.js',
   '/apps/manifest-customer.json',
   '/apps/manifest-partner.json',

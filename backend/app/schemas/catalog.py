@@ -28,6 +28,7 @@ class ProductCreate(BaseModel):
     tax_mode: str = Field(default="Inclusive (GST)", max_length=32)
     emoji: str = Field(default="📦", max_length=16)
     tint_hex: str = Field(default="#f1f5f9", max_length=12)
+    image_url: str | None = Field(default=None, max_length=512)
     description: str | None = None
 
 
@@ -43,6 +44,7 @@ class ProductUpdate(BaseModel):
     tax_mode: str | None = Field(default=None, max_length=32)
     emoji: str | None = Field(default=None, max_length=16)
     tint_hex: str | None = Field(default=None, max_length=12)
+    image_url: str | None = Field(default=None, max_length=512)
     description: str | None = None
 
 
@@ -74,5 +76,6 @@ class ProductResponse(BaseModel):
     tax_mode: str
     emoji: str
     tint_hex: str
+    image_url: str | None = None
     description: str | None = None
     units_sold: int

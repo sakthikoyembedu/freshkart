@@ -368,6 +368,7 @@
     tax: p.tax_mode || 'Inclusive (GST)',
     emoji: p.emoji || '📦',
     tint: p.tint_hex || '#f1f5f9',
+    imageUrl: p.image_url || null,
     desc: p.description || '',
     ...(forCustomer ? { sold: Number(p.units_sold || 0) } : { unitsSold: Number(p.units_sold || 0) }),
   });

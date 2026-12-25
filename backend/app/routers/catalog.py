@@ -40,6 +40,7 @@ def _serialize_product(p: Product) -> ProductResponse:
         tax_mode=p.tax_mode,
         emoji=p.emoji,
         tint_hex=p.tint_hex,
+        image_url=p.image_url,
         description=p.description,
         units_sold=p.units_sold,
     )
@@ -139,6 +140,7 @@ def create_product(
         tax_mode=payload.tax_mode,
         emoji=payload.emoji,
         tint_hex=payload.tint_hex,
+        image_url=payload.image_url,
         description=payload.description,
     )
     db.add(product)

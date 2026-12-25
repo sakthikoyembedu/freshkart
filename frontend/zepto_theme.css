@@ -1,0 +1,354 @@
+/* ==========================================================================
+   FreshKart Quick-Commerce Design System (Zepto / Blinkit Production Theme)
+   Applies cleanly across Customer, Delivery Partner, Manager, and Admin apps.
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --zk-plum: #3b0764;
+  --zk-violet: #6d28d9;
+  --zk-violet-soft: #f5f3ff;
+  --zk-emerald: #059669;
+  --zk-emerald-bright: #10b981;
+  --zk-emerald-soft: #ecfdf5;
+  --zk-rose: #e11d48;
+  --zk-bg: #f5f6fa;
+  --zk-card: #ffffff;
+  --zk-line: #e8eaf2;
+  --zk-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+  --zk-shadow-md: 0 8px 24px rgba(59, 7, 100, 0.08);
+  --zk-shadow-pop: 0 12px 32px rgba(59, 7, 100, 0.16);
+}
+
+html, body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Customer App: Zepto Quick-Commerce Aesthetic ---------- */
+body[data-zk-portal="customer"] {
+  --primary: #059669;
+  --primary-dark: #047857;
+  --primary-soft: #ecfdf5;
+  --primary-border: #a7f3d0;
+  --app-bg: #f5f6fa;
+}
+
+body[data-zk-portal="customer"] .app-header {
+  background: linear-gradient(135deg, #3b0764 0%, #5b21b6 55%, #065f46 100%) !important;
+  color: #fff !important;
+  border-bottom: 0 !important;
+  box-shadow: 0 6px 20px rgba(59, 7, 100, 0.18);
+}
+body[data-zk-portal="customer"] .app-header .h-title,
+body[data-zk-portal="customer"] .app-header .h-sub,
+body[data-zk-portal="customer"] .app-header .icon-btn {
+  color: #fff !important;
+}
+body[data-zk-portal="customer"] .app-header .icon-btn {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+/* Real Product Card Photography */
+.p-card {
+  border-radius: 16px !important;
+  border: 1px solid var(--zk-line) !important;
+  box-shadow: var(--zk-shadow-sm) !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease !important;
+  position: relative;
+  overflow: hidden;
+  background: #fff !important;
+}
+.p-card:active { transform: scale(0.985); }
+
+.p-img {
+  position: relative !important;
+  overflow: hidden !important;
+  border-radius: 12px !important;
+  height: 112px !important;
+  padding: 0 !important;
+  background: #f1f5f9 !important;
+}
+.p-img img.fk-prod-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.25s ease;
+}
+.p-card:hover .p-img img.fk-prod-photo { transform: scale(1.05); }
+
+.p-img .fk-disc-pill,
+.p-disc {
+  background: linear-gradient(90deg, #6d28d9, #7c3aed) !important;
+  color: #fff !important;
+  font-weight: 800 !important;
+  font-size: 9.5px !important;
+  padding: 3px 6px !important;
+  border-radius: 6px !important;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 6px rgba(109, 40, 217, 0.35);
+  z-index: 2;
+}
+
+/* Wishlist Heart */
+.fk-wish-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+  transition: transform 0.15s ease;
+}
+.fk-wish-btn:active { transform: scale(0.86); }
+.fk-wish-btn.active { color: #e11d48; }
+
+/* Zepto Express ADD button */
+.add-btn {
+  background: #fff !important;
+  color: #059669 !important;
+  border: 1.5px solid #059669 !important;
+  border-radius: 9px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.03em;
+  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.12);
+}
+.add-btn:hover {
+  background: #059669 !important;
+  color: #fff !important;
+}
+.qty-box {
+  background: #059669 !important;
+  color: #fff !important;
+  border: 0 !important;
+  border-radius: 9px !important;
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.25);
+}
+.qty-box button, .qty-box span { color: #fff !important; font-weight: 800 !important; }
+
+/* Hero Carousel */
+.fk-hero-wrap {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--zk-shadow-md);
+  margin: 2px 0 4px;
+}
+.fk-hero-track {
+  display: flex;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fk-hero-slide {
+  min-width: 100%;
+  height: 150px;
+  position: relative;
+  background-size: cover;
+  background-position: center;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  padding: 16px;
+  color: #fff;
+}
+.fk-hero-slide::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(20, 10, 40, 0.84) 0%, rgba(20, 10, 40, 0.42) 55%, rgba(20, 10, 40, 0.05) 100%);
+}
+.fk-hero-copy { position: relative; z-index: 2; max-width: 72%; }
+.fk-hero-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(6px);
+  padding: 3px 8px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+.fk-hero-title { font-size: 18px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
+.fk-hero-sub { font-size: 11px; opacity: 0.9; margin-top: 4px; }
+.fk-hero-dots {
+  position: absolute;
+  bottom: 9px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  gap: 5px;
+}
+.fk-hero-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: width 0.2s, background 0.2s;
+}
+.fk-hero-dot.active { width: 16px; background: #fff; }
+
+/* Express Delivery Pill Bar */
+.fk-express-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #f5f3ff 0%, #ecfdf5 100%);
+  border: 1px solid #ddd6fe;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #3b0764;
+}
+.fk-express-eta {
+  background: #3b0764;
+  color: #fff;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Quick Search Suggestion Chips */
+.fk-quick-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.fk-quick-chips::-webkit-scrollbar { display: none; }
+.fk-qchip {
+  flex-shrink: 0;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #334155;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+.fk-qchip:active { background: #f5f3ff; border-color: #c4b5fd; color: #5b21b6; }
+
+/* Floating Zepto Cart Bar */
+#fk-float-cart {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 68px);
+  width: min(370px, calc(100vw - 24px));
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #059669 0%, #047857 100%);
+  color: #fff;
+  box-shadow: var(--zk-shadow-pop);
+  cursor: pointer;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  animation: fkPopUp 0.22s ease-out;
+}
+@keyframes fkPopUp {
+  from { transform: translate(-50%, 14px); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+
+/* Coupon Box */
+.fk-coupon-box {
+  background: linear-gradient(135deg, #faf5ff 0%, #f0fdf4 100%);
+  border: 1.5px dashed #a78bfa;
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+/* Bottom nav polish */
+.bottom-nav, .bnav {
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--zk-line) !important;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+}
+
+/* ---------- Delivery Partner App: Sleek Rider Cockpit ---------- */
+body[data-zk-portal="partner"] .app-header {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 70%, #065f46 100%) !important;
+  color: #fff !important;
+  border-bottom: 0 !important;
+}
+body[data-zk-portal="partner"] .m-card {
+  border-radius: 16px !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: var(--zk-shadow-sm) !important;
+}
+
+/* ---------- Admin & Manager: Modern Executive SaaS Console ---------- */
+body[data-zk-portal="admin"] .sidebar,
+body[data-zk-portal="manager"] .sidebar {
+  background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%) !important;
+}
+body[data-zk-portal="admin"] .nav-item.active,
+body[data-zk-portal="manager"] .nav-item.active {
+  background: linear-gradient(90deg, #6d28d9 0%, #059669 100%) !important;
+  color: #fff !important;
+  border-radius: 10px !important;
+  box-shadow: 0 4px 12px rgba(109, 40, 217, 0.35);
+}
+body[data-zk-portal="admin"] .card,
+body[data-zk-portal="manager"] .card,
+body[data-zk-portal="admin"] .kpi-card,
+body[data-zk-portal="manager"] .kpi-card {
+  border-radius: 16px !important;
+  border: 1px solid var(--zk-line) !important;
+  box-shadow: var(--zk-shadow-sm) !important;
+}
+body[data-zk-portal="admin"] .fk-tbl-thumb,
+body[data-zk-portal="manager"] .fk-tbl-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid #e2e8f0;
+  vertical-align: middle;
+  margin-right: 8px;
+  background: #f8fafc;
+}
+.fk-prod-detail-photo {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  border-radius: 16px;
+  display: block;
+  box-shadow: var(--zk-shadow-md);
+}
+.fk-cat-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: cover;
+  display: block;
+  margin: 0 auto 4px;
+}

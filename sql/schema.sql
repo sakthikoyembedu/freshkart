@@ -148,6 +148,7 @@ CREATE TABLE IF NOT EXISTS `products` (
   `tax_mode` VARCHAR(32) NOT NULL DEFAULT 'Inclusive (GST)',
   `emoji` VARCHAR(16) NOT NULL DEFAULT '📦',
   `tint_hex` VARCHAR(12) NOT NULL DEFAULT '#f1f5f9',
+  `image_url` VARCHAR(512) NULL,
   `description` TEXT NULL,
   `units_sold` INT NOT NULL DEFAULT 0,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

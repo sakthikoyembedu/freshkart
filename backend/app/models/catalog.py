@@ -39,6 +39,7 @@ class Product(Base):
     tax_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="Inclusive (GST)")
     emoji: Mapped[str] = mapped_column(String(16), nullable=False, default="📦")
     tint_hex: Mapped[str] = mapped_column(String(12), nullable=False, default="#f1f5f9")
+    image_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     units_sold: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
