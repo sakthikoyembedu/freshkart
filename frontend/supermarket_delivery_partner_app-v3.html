@@ -3039,9 +3039,14 @@
   }
 
   function googleMapsUrlForOrder(o) {
-    const r = getActiveNavRoute(o);
-    const end = r.pts[r.pts.length - 1];
-    return `https://www.google.com/maps/dir/?api=1&destination=${end[0]},${end[1]}&travelmode=driving`;
+    if (!o) return 'https://www.google.com/maps';
+    const snap = o.addressSnapshotJson || {};
+    const destLat = o.destLat ?? snap.lat ?? null;
+    const destLng = o.destLng ?? snap.lng ?? null;
+    const dest = (destLat != null && destLng != null)
+      ? `${destLat},${destLng}`
+      : encodeURIComponent(o.addressSnapshot || o.pin || '');
+    return `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=two-wheeler`;
   }
 
   function getNavStepProgress(pts, steps, t) {
@@ -3153,17 +3158,12 @@
       window.markOutForDelivery(oid);
     }
     state.gpsBroadcast = true;
-    state.gpsSimPlaying = true;
+    state.gpsSimPlaying = false;
     state.selectedOrderId = oid;
-    if (state.gpsProgress[oid] === undefined || state.gpsProgress[oid] >= 0.98) {
-      state.gpsProgress[oid] = 0.06;
-    }
     requestWakeLock();
     go('navigation', { orderId: oid });
-    const rt = getActiveNavRoute(o);
-    const first = rt.steps[0];
-    if (state.navVoice && first) speakText(`Navigation started. ${first.text}`);
-    toast(`Turn-by-turn navigation started · ${o.id}`, 'success');
+    if (state.navVoice) speakText(`Live navigation started for order ${o.id}.`);
+    toast(`Live navigation started · ${o.id}`, 'success');
   }
 
   function quickStartDemoNav() {
@@ -3188,43 +3188,49 @@
     const o = pickCurrentOrder();
     if (!o) { toast('No active order to reroute.', 'warn'); return; }
     if (screen !== 'navigation') go('navigation', { orderId: o.id });
-    state.navRerouting = true;
-    render();
-    setTimeout(() => {
-      state.navRerouting = false;
-      if (!state.navUseAlt) state.navUseAlt = {};
-      state.navUseAlt[o.id] = !state.navUseAlt[o.id];
-      const rt = getActiveNavRoute(o);
-      save(); render();
-      toast(`Route updated: ${rt.label}`, 'success');
-      if (state.navVoice) speakText(`Rerouted. ${rt.label}.`);
-    }, 900);
+    if (!state.navUseAlt) state.navUseAlt = {};
+    state.navUseAlt[o.id] = !state.navUseAlt[o.id];
+    if (window.FK_LIVE_MAP && typeof window.FK_LIVE_MAP.reroutePartnerNav === 'function') {
+      window.FK_LIVE_MAP.reroutePartnerNav(o.id, !!state.navUseAlt[o.id]);
+      toast(state.navUseAlt[o.id] ? 'Checking alternate road route…' : 'Switching to primary fastest route…', 'info');
+      return;
+    }
+    save(); render();
+    toast(state.navUseAlt[o.id] ? 'Alternate road route requested' : 'Primary road route requested', 'info');
   }
 
   function openNavStepsSheet(oid) {
     const o = orderById(oid) || pickCurrentOrder();
     if (!o) return;
-    const rt = getActiveNavRoute(o);
-    const t = state.gpsProgress[o.id] !== undefined ? state.gpsProgress[o.id] : 0.2;
-    const info = getNavStepProgress(rt.pts, rt.steps, t);
+    const liveData = window.FK_LIVE_MAP && typeof window.FK_LIVE_MAP.getLastPartnerSteps === 'function'
+      ? window.FK_LIVE_MAP.getLastPartnerSteps(o.id)
+      : null;
+    if (liveData && Array.isArray(liveData.steps) && liveData.steps.length) {
+      openSheet(`Turn-by-Turn Steps · ${o.id}`, `
+        <div class="flex justify-between items-center mb-2">
+          <span class="badge b-blue">${esc(liveData.label || 'Live Road Route')}</span>
+          <span class="muted" style="font-size:11.5px;">Total ${Number(liveData.distanceKm || 0).toFixed(1)} km</span>
+        </div>
+        <div>
+          ${liveData.steps.map((st, idx) => `
+            <div class="nav-step-row ${idx === 0 ? 'active' : ''}">
+              <div class="nav-step-ico" style="width:28px;height:28px;">${maneuverSvg(st.type)}</div>
+              <div style="flex:1;">
+                <div>${esc(st.text)}</div>
+                <div class="muted" style="font-size:11px;">${st.distKm > 0 ? `${formatShortDist(st.distKm)}${st.street ? ' · ' + esc(st.street) : ''}` : 'Destination'}</div>
+              </div>
+            </div>`).join('')}
+        </div>
+        <a class="btn btn-soft btn-block mt-3" target="_blank" rel="noopener" href="${esc(liveData.googleMapsUrl || googleMapsUrlForOrder(o))}">Open Full Route in Google Maps ↗</a>
+      `);
+      return;
+    }
     openSheet(`Turn-by-Turn Steps · ${o.id}`, `
-      <div class="flex justify-between items-center mb-2">
-        <span class="badge b-blue">${esc(rt.label)}</span>
-        <span class="muted" style="font-size:11.5px;">Total ${info.totalKm.toFixed(1)} km</span>
+      <div class="notice notice-amber mb-3">
+        <span>Live road steps will appear automatically once your device GPS fix is received.</span>
       </div>
-      <div>
-        ${info.steps.map((st, idx) => {
-          const cls = idx < info.activeIdx ? 'done' : (idx === info.activeIdx ? 'active' : '');
-          return `<div class="nav-step-row ${cls}">
-            <div class="nav-step-ico" style="width:28px;height:28px;">${idx < info.activeIdx ? '✓' : maneuverSvg(st.type)}</div>
-            <div style="flex:1;">
-              <div>${esc(st.text)}</div>
-              <div class="muted" style="font-size:11px;">${idx < info.activeIdx ? 'Completed' : (st.distKm > 0 ? `${formatShortDist(st.distKm)} · ${esc(st.street)}` : 'Destination')}</div>
-            </div>
-          </div>`;
-        }).join('')}
-      </div>
-      <a class="btn btn-soft btn-block mt-3" target="_blank" rel="noopener" href="${googleMapsUrlForOrder(o)}">Open Full Route in Google Maps ↗</a>
+      <div class="muted mb-2" style="font-size:12px;">Destination: ${esc(o.addressSnapshot || ('PIN ' + o.pin))}</div>
+      <a class="btn btn-primary btn-block mt-2" target="_blank" rel="noopener" href="${googleMapsUrlForOrder(o)}">Open Full Route in Google Maps ↗</a>
     `);
   }
 
@@ -3399,90 +3405,68 @@
         </div>`;
     }
 
-    const rt = getActiveNavRoute(o);
-    const t = state.gpsProgress[o.id] !== undefined ? state.gpsProgress[o.id] : 0.14;
-    const stepInfo = getNavStepProgress(rt.pts, rt.steps, t);
-    const curStep = stepInfo.steps[stepInfo.activeIdx] || { type: 'straight', text: 'Continue toward customer', street: '' };
-    const nextStep = stepInfo.steps[stepInfo.activeIdx + 1] || null;
-    const arrived = t >= 0.95;
-    const etaMins = arrived ? 0 : gpsEtaMins(stepInfo.remainingKm, state.gpsSpeedKmph || 24);
-    const arrivalClock = arrived ? 'Now' : formatArrivalClock(etaMins);
     const isCOD = o.paymentMethod === 'COD';
-    const pct = Math.round(t * 100);
+    const isAlt = !!(state.navUseAlt && state.navUseAlt[o.id]);
 
     return `
       <div class="nav-mode-shell ${state.navNight ? 'night' : ''}">
         <!-- High-Contrast Top Turn-by-Turn Maneuver Banner -->
-        <div class="nav-top-banner ${arrived ? 'arrived' : (state.navRerouting ? 'rerouting' : '')}">
+        <div class="nav-top-banner ${state.navRerouting ? 'rerouting' : ''}">
           <div class="nav-maneuver-row">
             <div class="nav-arrow-box">
               ${state.navRerouting
                 ? '<span style="font-size:24px;">↻</span>'
-                : maneuverSvg(arrived ? 'arrive' : curStep.type)}
+                : maneuverSvg('straight')}
             </div>
             <div style="flex:1;min-width:0;">
-              <div class="nav-dist-big">${state.navRerouting ? 'Rerouting...' : (arrived ? 'Arrived!' : formatShortDist(stepInfo.distToNextKm))}</div>
-              <div class="nav-street-main">${state.navRerouting ? 'Finding lowest-traffic route in Chennai...' : (arrived ? `${esc(o.customerName)} · ${esc(o.landmark || 'Doorstep drop')}` : esc(curStep.text))}</div>
+              <div class="nav-dist-big">${state.navRerouting ? 'Rerouting...' : 'Live GPS'}</div>
+              <div class="nav-street-main">${state.navRerouting ? 'Finding fastest road route...' : 'Waiting for device GPS fix…'}</div>
             </div>
             <button style="border:0;background:rgba(255,255,255,0.18);color:#fff;width:36px;height:36px;border-radius:10px;font-size:16px;flex-shrink:0;" onclick="state.navVoice=!state.navVoice;save();render();toast(state.navVoice?'Voice guidance ON':'Voice muted')" title="Toggle Voice Guidance">${state.navVoice ? '🔊' : '🔇'}</button>
           </div>
-          ${!arrived && nextStep ? `
-            <div class="nav-then-strip">
-              <span><strong>Then:</strong> ${esc(nextStep.street || nextStep.text)}</span>
-              <span class="mono">${esc(o.id)}</span>
-            </div>` : `
-            <div class="nav-then-strip">
-              <span>${esc(rt.label)}</span>
-              <span class="mono">${esc(o.id)}</span>
-            </div>`}
+          <div class="nav-then-strip">
+            <span id="fk-tbt-route-label">${isAlt ? 'Alternate road route (OSRM)' : 'Live road route (OpenStreetMap + OSRM)'}</span>
+            <span class="mono">${esc(o.id)}</span>
+          </div>
         </div>
 
         <!-- Full-Height Interactive Map Stage -->
         <div class="nav-map-stage">
-          ${buildNavVectorMap(o, rt, t, state.navFollow, state.navNight, state.navTraffic)}
+          <div id="fk-tbt-live-map" style="width:100%;height:100%;min-height:320px;background:#e2e8f0;z-index:1;"></div>
 
           <!-- Top-Left Context Chips -->
-          <div class="nav-left-badges">
+          <div class="nav-left-badges" style="z-index:450;pointer-events:none;">
             <span class="nav-mini-chip ${isCOD ? 'cod' : 'prepaid'}">
               ${isCOD ? `💵 COLLECT ${inr(orderTotal(o))}` : '✓ PREPAID'}
             </span>
-            ${rt.isAlt ? '<span class="nav-mini-chip alt">↻ Alternate Route</span>' : ''}
+            ${isAlt ? '<span class="nav-mini-chip alt">↻ Alternate Route</span>' : ''}
             ${o.status === 'Assigned' ? '<span class="nav-mini-chip">👁 Preview Mode</span>' : ''}
           </div>
 
           <!-- Right Floating Map Controls -->
-          <div class="nav-fab-col">
+          <div class="nav-fab-col" style="z-index:450;">
             <button class="nav-fab ${state.navFollow ? 'active' : ''}" onclick="state.navFollow=!state.navFollow;save();render();" title="Toggle Follow / Overview">${state.navFollow ? '◎' : '⤢'}</button>
-            <button class="nav-fab ${state.navTraffic ? 'active' : ''}" onclick="state.navTraffic=!state.navTraffic;save();render();" title="Toggle Traffic Overlay">🚦</button>
+            <button class="nav-fab ${state.navTraffic ? 'active' : ''}" onclick="state.navTraffic=!state.navTraffic;save();render();" title="Toggle Route Emphasis">🚦</button>
             <button class="nav-fab ${state.navNight ? 'active' : ''}" onclick="state.navNight=!state.navNight;save();render();" title="Toggle Day / Night Map">${state.navNight ? '☀' : '🌙'}</button>
-            <button class="nav-fab" onclick="triggerReroute()" title="Simulate Traffic Reroute">↻</button>
-            <a class="nav-fab" target="_blank" rel="noopener" href="${googleMapsUrlForOrder(o)}" title="Open in Google Maps">↗</a>
+            <button class="nav-fab" onclick="triggerReroute()" title="Switch Primary / Alternate Road Route">↻</button>
+            <a id="fk-tbt-gmaps-fab" class="nav-fab" target="_blank" rel="noopener" href="${googleMapsUrlForOrder(o)}" title="Open in Google Maps">↗</a>
           </div>
 
           <!-- Bottom-Left Live Speedometer -->
-          <div class="nav-speed-pill">
-            <strong>${arrived ? '0' : (state.gpsSimPlaying ? state.gpsSpeedKmph : '0')}</strong>
+          <div class="nav-speed-pill" style="z-index:450;">
+            <strong>0</strong>
             <span>km/h</span>
           </div>
         </div>
 
         <!-- Bottom Navigation HUD & Delivery Controls -->
         <div class="nav-bottom-hud">
-          ${arrived ? `
-            <div class="nav-arrived-banner">
-              <div style="min-width:0;">
-                <div class="fw-800" style="font-size:13px;">You have arrived!</div>
-                <div style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(o.addressSnapshot)}</div>
-              </div>
-              ${isCOD && !o.codCollected
-                ? `<button class="btn btn-amber btn-sm" onclick="releaseWakeLock();go('cod-confirm',{orderId:'${o.id}'})">Collect Cash</button>`
-                : `<button class="btn btn-primary btn-sm" onclick="releaseWakeLock();go('delivery-status',{orderId:'${o.id}'})">Deliver</button>`}
-            </div>` : ''}
+          <div id="fk-tbt-arrived-slot"></div>
 
           <div class="nav-eta-row">
             <div>
-              <div class="nav-eta-main">${arrived ? '0 min' : `${etaMins} min`} <span style="font-size:13px;font-weight:700;color:var(--muted);">(${stepInfo.remainingKm.toFixed(1)} km)</span></div>
-              <div class="nav-eta-sub">Arrival ~${arrivalClock} · ${esc(o.customerName)} · PIN ${o.pin}</div>
+              <div class="nav-eta-main">-- min <span style="font-size:13px;font-weight:700;color:var(--muted);">(-- km)</span></div>
+              <div class="nav-eta-sub">${esc(o.customerName)} · PIN ${esc(o.pin)}</div>
             </div>
             <button class="btn btn-danger-outline btn-sm" style="padding:7px 11px;" onclick="exitNavigation()">Exit</button>
           </div>
@@ -3497,12 +3481,10 @@
               : `<button class="nav-act-btn primary" onclick="releaseWakeLock();go('delivery-status',{orderId:'${o.id}'})"><span>✓</span><span>Complete</span></button>`}
           </div>
 
-          <!-- Built-In Prototype Route Simulator Controls -->
-          <div class="nav-sim-bar">
-            <button class="btn btn-sm" style="padding:3px 7px;font-size:10.5px;" onclick="state.gpsSimPlaying=!state.gpsSimPlaying;save();render();">${state.gpsSimPlaying ? '⏸' : '▶'}</button>
-            <input type="range" min="0" max="100" value="${pct}" data-fkey="navScrub" oninput="scrubNavProgress('${o.id}',this.value)" onchange="save();render();" aria-label="Simulate trip progress" />
-            <span class="mono fw-700" style="min-width:30px;text-align:right;">${pct}%</span>
-            <button class="btn btn-sm" style="padding:3px 6px;font-size:10px;" onclick="state.navSimSpeed=state.navSimSpeed===1?2:state.navSimSpeed===2?4:1;save();render();">${state.navSimSpeed || 1}×</button>
+          <!-- Live GPS Status Bar -->
+          <div class="nav-sim-bar" style="justify-content:space-between;">
+            <span id="fk-tbt-gps-pill" style="font-size:11px;font-weight:700;color:var(--muted);">Waiting for device GPS…</span>
+            <a id="fk-tbt-gmaps-inline" target="_blank" rel="noopener" href="${googleMapsUrlForOrder(o)}" style="font-size:11px;font-weight:800;color:#2563eb;text-decoration:none;">Google Maps ↗</a>
           </div>
         </div>
       </div>`;
@@ -3526,7 +3508,7 @@
 </script>
 <script src="fk_api_bridge.js?v=8" data-fk-portal="partner"></script>
 <script src="zepto_ui.js?v=1" data-zk-portal="partner"></script>
-<script src="live_map.js?v=1" data-lm-portal="partner"></script>
+<script src="live_map.js?v=2" data-lm-portal="partner"></script>
 <script src="pwa_mobile.js?v=1" data-pwa-app="partner"></script>
 </body>
 </html>

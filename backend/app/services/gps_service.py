@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 import math
+from urllib.parse import quote_plus
 
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
@@ -258,50 +259,94 @@ def order_route_breadcrumbs(db: Session, order_id: str) -> list[dict]:
 
 
 def build_navigation_payload(db: Session, order: Order, alt: bool = False) -> dict:
-    route = get_corridor_route(order.pin, alt=alt)
-    points = route["points"]
-    dest_lat, dest_lng = points[-1]
-
     snap = order.address_snapshot_json or {}
-    if snap.get("lat") is not None and snap.get("lng") is not None:
-        dest_lat = float(snap["lat"])
-        dest_lng = float(snap["lng"])
-        points = [*points[:-1], [dest_lat, dest_lng]]
+    dest_lat = float(snap["lat"]) if snap.get("lat") is not None else None
+    dest_lng = float(snap["lng"]) if snap.get("lng") is not None else None
+
+    # Only use curated Chennai corridor labels when the order truly sits inside that Chennai PIN zone
+    in_chennai_zone = order.pin in CHENNAI_CORRIDORS
+    if in_chennai_zone and dest_lat is not None and dest_lng is not None:
+        in_chennai_zone = haversine_km(STORE_HUB_LAT, STORE_HUB_LNG, dest_lat, dest_lng) <= 15.0
 
     last_ping = latest_ping_for_partner(db, order.partner_id) if order.partner_id else None
-    if last_ping:
-        cur_lat, cur_lng = float(last_ping.lat), float(last_ping.lng)
-    else:
-        cur_lat, cur_lng = points[0]
+    has_live_gps = last_ping is not None
+    cur_lat = float(last_ping.lat) if last_ping else None
+    cur_lng = float(last_ping.lng) if last_ping else None
 
-    remaining_km = round(haversine_km(cur_lat, cur_lng, dest_lat, dest_lng), 2)
-    avg_speed_kmph = 24.0 if alt else 22.0
-    eta_mins = max(1, int(math.ceil((remaining_km / avg_speed_kmph) * 60))) if remaining_km > 0.1 else 0
-    arrival_clock = (datetime.now() + timedelta(minutes=eta_mins)).strftime("%I:%M %p")
-    bearing_deg = compute_bearing_deg(cur_lat, cur_lng, dest_lat, dest_lng)
+    if in_chennai_zone:
+        route = get_corridor_route(order.pin, alt=alt)
+        route_label = route["label"]
+        traffic = route["traffic"]
+        steps = route["steps"]
+        points = route["points"]
+        if dest_lat is None or dest_lng is None:
+            dest_lat, dest_lng = points[-1]
+        else:
+            points = [*points[:-1], [dest_lat, dest_lng]]
+        if not has_live_gps:
+            points = [[dest_lat, dest_lng]]
+            traffic = []
+            steps = []
+    else:
+        route_label = "Alternate road route (OSRM)" if alt else "Live road route (OSRM)"
+        traffic = []
+        steps = []
+        if has_live_gps and dest_lat is not None and dest_lng is not None:
+            points = [[cur_lat, cur_lng], [dest_lat, dest_lng]]
+        elif dest_lat is not None and dest_lng is not None:
+            points = [[dest_lat, dest_lng]]
+        else:
+            points = []
+
+    if has_live_gps and dest_lat is not None and dest_lng is not None:
+        remaining_km = round(haversine_km(cur_lat, cur_lng, dest_lat, dest_lng), 2)
+        avg_speed_kmph = 24.0 if alt else 22.0
+        eta_mins = max(1, int(math.ceil((remaining_km / avg_speed_kmph) * 60))) if remaining_km > 0.1 else 0
+        arrival_clock = (datetime.now() + timedelta(minutes=eta_mins)).strftime("%I:%M %p")
+        bearing_deg = compute_bearing_deg(cur_lat, cur_lng, dest_lat, dest_lng)
+        arrived = remaining_km <= 0.15
+    else:
+        remaining_km = None
+        eta_mins = None
+        arrival_clock = None
+        bearing_deg = None
+        arrived = False
+
+    if dest_lat is not None and dest_lng is not None:
+        dest_q = f"{dest_lat},{dest_lng}"
+    else:
+        addr_text = ", ".join(filter(None, [snap.get("line1"), snap.get("city"), order.pin]))
+        dest_q = quote_plus(addr_text or order.pin or "")
+
+    origin_q = f"&origin={cur_lat},{cur_lng}" if has_live_gps else ""
     google_maps_url = (
-        f"https://www.google.com/maps/dir/?api=1"
-        f"&origin={cur_lat},{cur_lng}&destination={dest_lat},{dest_lng}&travelmode=two-wheeler"
+        f"https://www.google.com/maps/dir/?api=1{origin_q}&destination={dest_q}&travelmode=two-wheeler"
     )
     cod_due = float(order.grand_total) if order.payment_method == "COD" and not order.cod_collected else 0.0
 
     return {
         "order_id": order.id,
         "status": order.status,
-        "route_label": route["label"],
+        "has_live_gps": has_live_gps,
+        "route_label": route_label,
         "is_alt": alt,
         "points": points,
-        "traffic": route["traffic"],
-        "steps": route["steps"],
+        "traffic": traffic,
+        "steps": steps,
         "current_lat": cur_lat,
         "current_lng": cur_lng,
+        "destination_lat": dest_lat,
+        "destination_lng": dest_lng,
+        "speed_kmph": float(last_ping.speed_kmph) if last_ping else None,
+        "accuracy_m": float(last_ping.accuracy_m) if last_ping else None,
+        "recorded_at": last_ping.recorded_at.isoformat() if last_ping else None,
         "bearing_deg": bearing_deg,
         "remaining_km": remaining_km,
         "eta_mins": eta_mins,
         "arrival_clock": arrival_clock,
         "google_maps_url": google_maps_url,
         "cod_amount_due": cod_due,
-        "arrived": remaining_km <= 0.15,
+        "arrived": arrived,
     }
 
 

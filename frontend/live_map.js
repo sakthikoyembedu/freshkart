@@ -25,6 +25,7 @@
   let activeMaps = {};
   let pollTimer = null;
   let lastOrderTrackingId = null;
+  let partnerRouteCache = {};
 
   function loadLeaflet() {
     if (window.L && typeof window.L.map === 'function') return Promise.resolve(window.L);
@@ -89,6 +90,12 @@
         width: 16px; height: 16px; border-radius: 50%; background: #dc2626;
         border: 3px solid #fff; box-shadow: 0 2px 8px rgba(220,38,38,0.5);
       }
+      .fk-tbt-night .leaflet-tile-pane {
+        filter: invert(0.92) hue-rotate(180deg) brightness(0.92) contrast(0.95);
+      }
+      .nav-map-stage .leaflet-control-attribution {
+        font-size: 9px;
+      }
     `;
     document.head.appendChild(style);
   }
@@ -104,22 +111,75 @@
     });
   }
 
-  async function fetchOsrmRoute(lat1, lng1, lat2, lng2) {
+  function mapOsrmManeuver(step) {
+    const m = (step && step.maneuver) || {};
+    const type = m.type || '';
+    const mod = m.modifier || '';
+    if (type === 'arrive') return 'arrive';
+    if (mod.includes('slight right')) return 'slight-right';
+    if (mod.includes('slight left')) return 'slight-left';
+    if (mod.includes('right')) return 'right';
+    if (mod.includes('left')) return 'left';
+    return 'straight';
+  }
+
+  function formatOsrmStepText(step) {
+    const m = (step && step.maneuver) || {};
+    const name = (step && step.name) ? step.name.trim() : '';
+    const type = m.type || 'continue';
+    const mod = (m.modifier || '').replace('-', ' ');
+    if (type === 'arrive') return 'Arrive at customer doorstep';
+    if (type === 'depart') return name ? `Head on ${name}` : 'Start toward destination';
+    if (type === 'roundabout' || type === 'rotary') return name ? `Take roundabout onto ${name}` : 'Take the roundabout';
+    if (type === 'turn' && mod) return name ? `Turn ${mod} onto ${name}` : `Turn ${mod}`;
+    if (name) return `Continue on ${name}`;
+    return mod ? `Continue ${mod}` : 'Continue on route';
+  }
+
+  async function fetchOsrmRoute(lat1, lng1, lat2, lng2, useAlt = false) {
     try {
-      const url = `https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson`;
+      const url = `https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson&steps=true&alternatives=true`;
       const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) return null;
       const data = await res.json();
-      const route = data && data.routes && data.routes[0];
-      if (!route) return null;
+      const routes = (data && data.routes) || [];
+      if (!routes.length) return null;
+      const chosenIdx = useAlt && routes.length > 1 ? 1 : 0;
+      const route = routes[chosenIdx];
+      const leg = (route.legs && route.legs[0]) || {};
+      const steps = (leg.steps || []).map((st) => ({
+        type: mapOsrmManeuver(st),
+        text: formatOsrmStepText(st),
+        street: st.name || '',
+        distKm: Number(((st.distance || 0) / 1000).toFixed(3)),
+      }));
       return {
         coords: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
         distanceKm: Number((route.distance / 1000).toFixed(2)),
         etaMins: Math.max(1, Math.round(route.duration / 60)),
+        steps,
+        label: leg.summary || (chosenIdx === 1 ? 'Alternate road route' : 'Fastest road route'),
+        isAlt: chosenIdx === 1,
+        alternativesCount: routes.length,
       };
     } catch (_) {
       return null;
     }
+  }
+
+  function formatShortDistKm(km) {
+    if (km == null || Number.isNaN(km)) return '--';
+    if (km < 1) return `${Math.max(20, Math.round((km * 1000) / 10) * 10)} m`;
+    return `${km.toFixed(1)} km`;
+  }
+
+  function formatEtaClock(minsAhead) {
+    const d = new Date(Date.now() + minsAhead * 60000);
+    return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function escHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
   async function reverseGeocode(lat, lng) {
@@ -363,13 +423,185 @@
     }
   }
 
-  // ---------- 3. DELIVERY PARTNER: Live Device GPS & Navigation Map ----------
+  // ---------- 3. DELIVERY PARTNER: Live Device GPS & Full-Screen Turn-by-Turn Map ----------
+  async function mountPartnerTurnByTurnMap(order, useAltOverride) {
+    const canvas = document.getElementById('fk-tbt-live-map');
+    if (!canvas || !order) return;
+
+    const useAlt = useAltOverride !== undefined
+      ? !!useAltOverride
+      : Boolean(window.state?.navUseAlt && window.state.navUseAlt[order.id]);
+
+    canvas.classList.toggle('fk-tbt-night', Boolean(window.state?.navNight));
+
+    try {
+      const L = await loadLeaflet();
+      const nav = await apiFetch(`/delivery/orders/${order.id}/navigation?alt=${useAlt ? 'true' : 'false'}`);
+      const hasRider = Boolean(nav.has_live_gps && nav.current_lat != null && nav.current_lng != null);
+      const hasDest = nav.destination_lat != null && nav.destination_lng != null;
+
+      // Update both Google Maps buttons with the real backend URL
+      const gmapsFab = document.getElementById('fk-tbt-gmaps-fab');
+      const gmapsInline = document.getElementById('fk-tbt-gmaps-inline');
+      if (nav.google_maps_url) {
+        if (gmapsFab) gmapsFab.href = nav.google_maps_url;
+        if (gmapsInline) gmapsInline.href = nav.google_maps_url;
+      }
+
+      const center = hasRider
+        ? [nav.current_lat, nav.current_lng]
+        : hasDest
+          ? [nav.destination_lat, nav.destination_lng]
+          : INDIA_CENTER;
+      const entry = ensureMap(L, 'partner-tbt', canvas, center, hasRider || hasDest ? 15 : 11);
+      entry.layer.clearLayers();
+      const bounds = [];
+
+      if (hasRider) {
+        L.marker([nav.current_lat, nav.current_lng], { icon: makeIcon(L, 'fk-dot-rider', 'You') })
+          .bindPopup(`<b>Live Device GPS</b><br/>Speed: ${nav.speed_kmph ?? 0} km/h<br/>Accuracy: ±${Math.round(nav.accuracy_m || 10)} m`)
+          .addTo(entry.layer);
+        if (nav.accuracy_m) {
+          L.circle([nav.current_lat, nav.current_lng], {
+            radius: Math.min(200, nav.accuracy_m),
+            color: '#059669',
+            weight: 1,
+            fillOpacity: 0.14,
+          }).addTo(entry.layer);
+        }
+        bounds.push([nav.current_lat, nav.current_lng]);
+      }
+
+      if (hasDest) {
+        L.marker([nav.destination_lat, nav.destination_lng], { icon: makeIcon(L, 'fk-dot-dest', 'Drop') })
+          .bindPopup(`<b>${escHtml(order.customerName)}</b><br/>${escHtml(order.addressSnapshot || ('PIN ' + order.pin))}`)
+          .addTo(entry.layer);
+        bounds.push([nav.destination_lat, nav.destination_lng]);
+      }
+
+      const distEl = document.querySelector('.nav-dist-big');
+      const streetEl = document.querySelector('.nav-street-main');
+      const routeLabelEl = document.getElementById('fk-tbt-route-label');
+      const etaEl = document.querySelector('.nav-eta-main');
+      const subEl = document.querySelector('.nav-eta-sub');
+      const speedEl = document.querySelector('.nav-speed-pill strong');
+      const pillEl = document.getElementById('fk-tbt-gps-pill');
+      const arrivedSlot = document.getElementById('fk-tbt-arrived-slot');
+      const bannerEl = document.querySelector('.nav-top-banner');
+
+      if (speedEl) speedEl.textContent = hasRider ? String(Math.round(nav.speed_kmph || 0)) : '0';
+
+      let route = null;
+      if (hasRider && hasDest) {
+        route = await fetchOsrmRoute(nav.current_lat, nav.current_lng, nav.destination_lat, nav.destination_lng, useAlt);
+        if (route) {
+          L.polyline(route.coords, {
+            color: window.state?.navTraffic ? '#059669' : '#2563eb',
+            weight: 6,
+            opacity: 0.92,
+          }).addTo(entry.layer);
+        } else {
+          L.polyline([[nav.current_lat, nav.current_lng], [nav.destination_lat, nav.destination_lng]], {
+            color: '#2563eb',
+            weight: 4,
+            dashArray: '6,8',
+          }).addTo(entry.layer);
+        }
+      }
+
+      const remainingKm = route ? route.distanceKm : nav.remaining_km;
+      const etaMins = route ? route.etaMins : nav.eta_mins;
+      const arrived = Boolean(hasRider && hasDest && (nav.arrived || (remainingKm != null && remainingKm <= 0.15)));
+
+      partnerRouteCache[order.id] = {
+        steps: route ? route.steps : [],
+        label: route ? route.label : nav.route_label,
+        distanceKm: remainingKm,
+        etaMins,
+        googleMapsUrl: nav.google_maps_url,
+      };
+
+      if (bannerEl) {
+        bannerEl.classList.remove('rerouting');
+        bannerEl.classList.toggle('arrived', arrived);
+      }
+
+      if (arrived) {
+        if (distEl) distEl.textContent = 'Arrived!';
+        if (streetEl) streetEl.textContent = `${order.customerName} · ${order.landmark || 'Doorstep drop'}`;
+        if (etaEl) etaEl.innerHTML = '0 min <span style="font-size:13px;font-weight:700;color:var(--muted);">(<150 m)</span>';
+        if (subEl) subEl.textContent = `Arrival Now · ${order.customerName} · PIN ${order.pin}`;
+        if (arrivedSlot) {
+          const isCOD = order.paymentMethod === 'COD' && !order.codCollected;
+          arrivedSlot.innerHTML = `
+            <div class="nav-arrived-banner">
+              <div style="min-width:0;">
+                <div class="fw-800" style="font-size:13px;">You have arrived!</div>
+                <div style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(order.addressSnapshot || '')}</div>
+              </div>
+              ${isCOD
+                ? `<button class="btn btn-amber btn-sm" onclick="releaseWakeLock();go('cod-confirm',{orderId:'${order.id}'})">Collect Cash</button>`
+                : `<button class="btn btn-primary btn-sm" onclick="releaseWakeLock();go('delivery-status',{orderId:'${order.id}'})">Deliver</button>`}
+            </div>`;
+        }
+      } else if (hasRider && hasDest && remainingKm != null) {
+        if (arrivedSlot) arrivedSlot.innerHTML = '';
+        const firstStep = route && route.steps && route.steps[0];
+        if (distEl) distEl.textContent = firstStep ? formatShortDistKm(firstStep.distKm || remainingKm) : formatShortDistKm(remainingKm);
+        if (streetEl) streetEl.textContent = firstStep ? firstStep.text : 'Follow live route to customer';
+        if (etaEl) etaEl.innerHTML = `${etaMins} min <span style="font-size:13px;font-weight:700;color:var(--muted);">(${remainingKm.toFixed(2)} km)</span>`;
+        if (subEl) subEl.textContent = `Arrival ~${formatEtaClock(etaMins)} · ${order.customerName} · PIN ${order.pin}`;
+        if (routeLabelEl) routeLabelEl.textContent = (route && route.label) || nav.route_label || 'Live road route (OSRM)';
+      } else if (hasRider) {
+        if (arrivedSlot) arrivedSlot.innerHTML = '';
+        if (distEl) distEl.textContent = 'GPS Live';
+        if (streetEl) streetEl.textContent = 'Destination pin unavailable — open Google Maps';
+        if (etaEl) etaEl.innerHTML = '-- min <span style="font-size:13px;font-weight:700;color:var(--muted);">(-- km)</span>';
+      } else {
+        if (arrivedSlot) arrivedSlot.innerHTML = '';
+        if (distEl) distEl.textContent = 'Live GPS';
+        if (streetEl) streetEl.textContent = 'Allow Location permission to begin live routing…';
+        if (etaEl) etaEl.innerHTML = '-- min <span style="font-size:13px;font-weight:700;color:var(--muted);">(-- km)</span>';
+        if (routeLabelEl) routeLabelEl.textContent = 'Waiting for rider device GPS fix…';
+      }
+
+      if (pillEl) {
+        if (hasRider) {
+          pillEl.style.color = '#166534';
+          pillEl.textContent = `🟢 Live GPS ±${Math.round(nav.accuracy_m || 10)}m · ${nav.recorded_at ? 'Updated' : 'Active'}`;
+        } else {
+          pillEl.style.color = '#92400e';
+          pillEl.textContent = 'Waiting for device GPS fix…';
+        }
+      }
+
+      if (window.state?.navFollow && hasRider) {
+        entry.map.setView([nav.current_lat, nav.current_lng], 16);
+      } else if (bounds.length === 2) {
+        entry.map.fitBounds(bounds, { padding: [42, 42], maxZoom: 16 });
+      } else if (bounds.length === 1) {
+        entry.map.setView(bounds[0], 15);
+      }
+      setTimeout(() => { try { entry.map.invalidateSize(); } catch (_) {} }, 120);
+    } catch (err) {
+      console.warn('[LiveMap partner TBT]', err);
+    }
+  }
+
   async function mountPartnerLiveMap() {
     const body = document.getElementById('app-body');
     if (!body) return;
-    const fakeCard = document.querySelector('.gps-map-card');
     const oid = window.state?.selectedOrderId;
     const order = (window.state?.orders || []).find((o) => o.id === oid);
+
+    // 3a. Full-screen Start Navigation screen (.nav-map-stage / #fk-tbt-live-map)
+    if (document.getElementById('fk-tbt-live-map') && order && ['Assigned', 'Out for Delivery'].includes(order.status)) {
+      await mountPartnerTurnByTurnMap(order);
+      return;
+    }
+
+    // 3b. Inline GPS card on Delivery Status / GPS overview screen
+    const fakeCard = document.querySelector('.gps-map-card');
     if (!fakeCard && !document.getElementById('fk-partner-map-wrap')) return;
     if (!order || !['Assigned', 'Out for Delivery'].includes(order.status)) return;
 
@@ -541,13 +773,23 @@
       if (document.visibilityState !== 'visible') return;
       if (PORTAL === 'customer' && document.getElementById('fk-order-track-canvas') && window.state?.selectedOrderId) {
         mountOrderTrackingMap(window.state.selectedOrderId);
-      } else if (PORTAL === 'partner' && document.getElementById('fk-partner-map-canvas')) {
+      } else if (PORTAL === 'partner' && (document.getElementById('fk-tbt-live-map') || document.getElementById('fk-partner-map-canvas'))) {
         mountPartnerLiveMap();
       } else if ((PORTAL === 'admin' || PORTAL === 'manager') && document.getElementById('fk-fleet-map-canvas')) {
         mountFleetMap();
       }
     }, 6000);
   }
+
+  window.FK_LIVE_MAP = {
+    reroutePartnerNav(orderId, useAlt) {
+      const order = (window.state?.orders || []).find((o) => o.id === orderId);
+      if (order) mountPartnerTurnByTurnMap(order, useAlt);
+    },
+    getLastPartnerSteps(orderId) {
+      return partnerRouteCache[orderId] || null;
+    },
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
